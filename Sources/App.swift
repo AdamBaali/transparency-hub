@@ -78,10 +78,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         switch type {
         case "mode": UserDefaults.standard.set(m["mode"] as? String, forKey: "mode")
         case "refresh": push()
-        case "check":
-            // The root collector watches for this file, runs the checks, and deletes it.
-            FileManager.default.createFile(atPath: copyDir().appendingPathComponent("check-request").path, contents: nil)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { self.push() }
         case "ai": askClaude(name: m["name"] as? String ?? "")
         default: break
         }
@@ -95,7 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             if let r = snap.reports.first(where: { $0["name"] as? String == name }), let claude = findClaude() {
                 let sample = (try? JSONSerialization.data(withJSONObject: Array((r["latest_rows"] as! [[String: Any]]).prefix(25)))).map { String(decoding: $0, as: UTF8.self).prefix(7000) } ?? ""
                 let prompt = """
-                You explain IT monitoring to the employee who uses this Mac. Fleet runs this report and sends the result to their organization.
+                You explain IT monitoring to the employee who uses this Mac. A device management or security tool runs this report and sends the result to their organization.
                 Be accurate and calm. Base every claim on the SQL and data. Plain words, no em dashes, under 200 words, Markdown bullets.
                 Cover: what it looks at, what it found on this Mac, why an organization runs it, and what it cannot see.
 

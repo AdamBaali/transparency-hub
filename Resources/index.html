@@ -150,7 +150,7 @@ details summary { cursor: pointer; color: var(--accent); margin: 8px 0 6px; font
   </div>
 </header>
 <nav class="tabs" id="tabs" aria-label="Sections"></nav>
-<div id="root"><div class="empty">Reading Fleet's logs…</div></div>
+<div id="root"><div class="empty">Reading what this Mac records…</div></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -197,14 +197,11 @@ function render() {
   $("#mDetail").classList.toggle("on", MODE !== "simple");
   if (!D) return;
   if (!D.agents.agents.length && !D.reports.length) {
-    $("#root").innerHTML = `<div class="simple"><div class="card"><h2>No Fleet data yet</h2><p class="muted">The app copies Fleet's logs after you approve the password prompt. If you declined it, quit and reopen the app. If fleetd is not installed, there is nothing to show.</p></div></div>`;
+    $("#root").innerHTML = `<div class="simple"><div class="card"><h2>Nothing found yet</h2><p class="muted">The app reads protected data after you approve the password prompt. If you declined it, quit and reopen the app.</p></div></div>`;
     return;
   }
   renderTabs();
   if (TAB === "overview") return renderOverview();
-  if (TAB === "policies") return renderPolicies();
-  if (TAB === "labels") return renderLabels();
-  if (TAB === "device") return renderDevice();
   MODE === "simple" ? renderSimple() : renderDetail();
 }
 
@@ -294,7 +291,7 @@ function renderDetail() {
 
 function detailOverview() {
   const s = D.summary;
-  return `<div class="card"><h2>All reports by theme</h2><p class="muted">Source: ${s.source === "live" ? "fleetd's logs" : "the app's copy of fleetd's logs"}, refreshed ${ago(s.collected_at)}. Guide: ${esc(s.knowledge)}.</p>
+  return `<div class="card"><h2>All reports by theme</h2><p class="muted">Source: ${s.source === "live" ? "osquery's logs" : "the app's copy of osquery's logs"}, refreshed ${ago(s.collected_at)}. Guide: ${esc(s.knowledge)}.</p>
     <div class="tablewrap"><table><thead><tr><th>Theme</th><th>Reports</th><th>Runs a day</th><th>Highest level</th></tr></thead><tbody>
     ${s.themes.map(t => `<tr><td><b>${esc(t.label)}</b><br><span class="faint">${esc(t.blurb)}</span></td><td>${t.reports}</td><td>${t.runs_per_day}</td><td><span class="pill lv-${t.level}">${LV[t.level]}</span></td></tr>`).join("")}
     </tbody></table></div></div>
@@ -304,7 +301,7 @@ function detailOverview() {
 
 function detailReport(r) {
   const e = r.explanation, ai = AI[r.name];
-  const chips = [r.scheduled ? `Runs ${r.interval}` : "No longer runs", r.executions ? `${r.executions} runs since fleetd started` : null,
+  const chips = [r.scheduled ? `Runs ${r.interval}` : "No longer runs", r.executions ? `${r.executions} runs since osquery started` : null,
     `${r.logged_runs} results on disk`, `Last result ${ago(r.last_result_at)}`,
     r.wall_time_ms && r.executions ? `${Math.round(r.wall_time_ms / r.executions)} ms per run` : null,
     r.denylisted ? "Stopped by osquery's watchdog" : null].filter(Boolean);
@@ -330,7 +327,7 @@ function detailReport(r) {
       ${r.added.length ? `<p class="ok">${plural(r.added.length, "row")} added</p>${table(r.added, 50)}` : ""}
       ${r.removed.length ? `<p class="warn">${plural(r.removed.length, "row")} removed</p>${table(r.removed, 50)}` : ""}` : ""}</div>
   <div class="card"><h2>The question it asks</h2><pre>${esc(r.query || "Not in the live schedule. This report used to run and left results on disk.")}</pre>
-    <details><summary>Exact payload sent to Fleet</summary><pre>${esc(pretty(r.payload))}</pre></details></div>`;
+    <details><summary>Exact result osquery sent</summary><pre>${esc(pretty(r.payload))}</pre></details></div>`;
 }
 
 function spark(h) {
@@ -409,6 +406,8 @@ function renderOverview() {
     <div class="caps">${t.capabilities.filter(c => c.id !== "other_permission").map(c => `<span class="pill lv-${c.level}">${esc(c.label)}</span>`).join("")}</div>
     ${t.documented.length ? `<p class="muted" style="margin:6px 0"><b>The vendor documents:</b> ${esc(t.documented.join("; "))}.</p>` : `<p class="faint" style="margin:6px 0">Not in the catalog. Found from its permissions only.</p>`}
     ${t.use_cases.length ? `<p class="faint" style="margin:0">Typical uses: ${esc(t.use_cases.join(", "))}.</p>` : ""}
+    ${t.osquery_note ? `<p class="muted" style="margin:6px 0 0">${esc(t.osquery_note)}</p>` : ""}
+    ${MODE !== "simple" && t.sources.length ? `<p class="faint" style="margin:6px 0 0">Catalog sources: ${t.sources.map(s => s.startsWith("http") ? `<a href="${esc(s)}">${esc(new URL(s).hostname)}</a>` : esc(s)).join(" · ")}</p>` : ""}
     ${MODE === "simple" ? "" : `<h3>Evidence on this Mac</h3>${t.capabilities.map(c => `<p style="margin:8px 0 2px"><span class="pill lv-${c.level}">${esc(c.label)}</span></p><ul class="plain">${c.evidence.map(e => `<li class="muted">${esc(e)}</li>`).join("")}</ul>`).join("")}
       ${t.evidence.filter(e => !t.capabilities.some(c => c.evidence.includes(e))).length ? `<ul class="plain">${t.evidence.filter(e => !t.capabilities.some(c => c.evidence.includes(e))).map(e => `<li class="faint">${esc(e)}</li>`).join("")}</ul>` : ""}`}
   </div>`).join("");
@@ -423,33 +422,11 @@ function renderTabs() {
   const tabs = [["overview", "Who can see this Mac", D.agents.monitoring_count]];
   // Tool-specific tabs appear only when that tool is on this Mac.
   if (D.reports.length) tabs.push(["reports", "osquery reports", D.summary.reports_scheduled]);
-  if (D.fleet) tabs.push(["policies", "Fleet policies", D.policies.length], ["labels", "Fleet labels", D.labels.length], ["device", "Fleet device record", null]);
   $("#tabs").innerHTML = tabs.map(([k, l, n]) => `<button class="${TAB === k ? "on" : ""}" data-tab="${k}">${l}${n != null ? `<span class="n">${n}</span>` : ""}</button>`).join("");
   document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { TAB = b.dataset.tab; SEL = null; OPEN = null; $("#q").value = ""; render(); window.scrollTo(0, 0); });
   $("#q").placeholder = { overview: "Search tools", reports: "Search reports", policies: "Search policies", labels: "Search labels", device: "Search software" }[TAB];
 }
 const q = () => $("#q").value.trim().toLowerCase();
-const noDevice = `<div class="simple"><div class="card"><h2>No device record yet</h2><p class="muted">The app reads policies, labels, and the device record from your Fleet server with this Mac's device token, the same way Fleet Desktop's "My device" page does. It needs the password prompt approved and a network connection.</p></div></div>`;
-
-/* Two answers side by side: what Fleet says, and what this Mac finds when it runs the same SQL. */
-function answers(fleet, local, consistent, kind) {
-  const l = local?.result;
-  const word = kind === "label" ? (l === "pass" ? "member" : l === "fail" ? "not a member" : l) : l;
-  const f = fleet ? `Fleet: <b>${esc(fleet)}</b>` : `<span class="faint">Fleet: not shown to you</span>`;
-  const m = l ? `This Mac: <b>${esc(word)}</b>` : `<span class="faint">This Mac: not checked</span>`;
-  const c = consistent === true ? ` <span class="ok check">agree</span>` : consistent === false ? ` <span class="warn">disagree</span>` : "";
-  return `<span class="status">${kind === "label" ? m : `${f} · ${m}`}${c}</span>`;
-}
-function sqlBlock(sql, source, sourceLabel) {
-  return `<pre>${esc(sql || "No SQL available.")}</pre>
-    <p class="faint" style="margin:6px 0 0">${esc(sourceLabel)}${source ? ` · <a href="${esc(source)}">${esc(source.replace(/^https:\/\/github.com\//, ""))}</a>` : ""}</p>`;
-}
-function explainBlock(e) {
-  return `<div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 24px">
-    <div><h3>What it looks at</h3><p class="muted" style="margin:0">${esc(e.sentence)}</p></div>
-    <div><h3>What it cannot see</h3><ul class="plain">${e.cannot_see.map(x => `<li>${esc(x)}</li>`).join("") || "<li>Not in the guide.</li>"}</ul></div></div>
-    <p class="muted"><span class="pill lv-${e.level}">${LV[e.level]}</span> ${esc(e.level_meaning)}${e.data_notes.length ? ` Includes ${esc(e.data_notes.join("; "))}.` : ""}</p>`;
-}
 
 /* ---------- On-demand queries (any osquery) ---------- */
 function onDemandCard() {
@@ -465,6 +442,7 @@ function onDemandCard() {
         <span class="chip ${i.results_on_disk ? "" : "warn"}">${i.results_on_disk ? "Keeps a copy of results on this Mac" : "Keeps no results on this Mac"}</span>
         ${i.schedule_readable === false ? `<span class="chip warn">Schedule could not be read</span>` : ""}
       </div>
+      ${i.note ? `<p class="muted">${esc(i.note)}</p>` : ""}
       ${i.results_on_disk ? "" : `<p class="muted">This osquery sends results without writing them to disk, so you can see what it asks and how often, but not the answers it sent.</p>`}
       <h3>On-demand queries</h3>
       <p class="muted">Besides scheduled queries, osquery runs queries on request, such as an admin's live query.
@@ -473,102 +451,6 @@ function onDemandCard() {
       ${od.length ? table(od.slice(0, MODE === "simple" ? 8 : 200).map(x => ({ kind: x.kind, query: x.label, "last seen": ago(x.last_seen), "times seen": x.seen, failed: x.errors || "" })), 200) : `<p class="faint">None found in osquery's logs.</p>`}
       ${MODE === "simple" && od.length > 8 ? `<p class="faint">Showing 8 of ${od.length}. Switch to Detailed for all.</p>` : ""}</div>`;
   }).join("");
-}
-
-/* ---------- Policies (Fleet) ---------- */
-function renderPolicies() {
-  if (!D.device) { $("#root").innerHTML = noDevice; return; }
-  const all = D.policies, list = all.filter(p => !q() || (p.name + p.description).toLowerCase().includes(q()));
-  const failing = all.filter(p => p.fleet_response === "fail").length, hidden = D.hidden_policies;
-  $("#root").innerHTML = `<div class="simple"><div class="card hero">
-    <div><div class="big">Fleet shows you ${plural(all.length, "policy", "policies")}${hidden ? ` and runs ${hidden} more it does not show` : ""}.</div>
-      <p class="muted">A policy is a yes or no question, such as "Is the firewall on?". Fleet shares each policy's name, description, and your result with this Mac, but not the SQL it runs, so the question itself is not visible here.</p></div>
-    <div class="facts">
-      <div><span>Shown to you</span><b>${all.length}</b></div>
-      <div><span>Hidden from you, as Fleet reports</span><b class="${hidden ? "warn" : ""}">${hidden ?? "unknown"}</b></div>
-      <div><span>Failing</span><b>${failing}</b></div>
-      <div><span>Source</span><b>Fleet's device API</b></div></div></div>
-    <section class="theme"><div class="card rows" style="padding:0">${list.map(policyRow).join("")}</div></section>
-    <div class="foot">The same list Fleet Desktop's My device page shows. If your organization publishes its policies, you can read the SQL there.</div></div>`;
-  document.querySelectorAll(".row[data-n]").forEach(el => el.onclick = e => { if (e.target.closest(".expand")) return; OPEN = OPEN === el.dataset.n ? null : el.dataset.n; renderPolicies(); });
-}
-function policyRow(p) {
-  const st = p.fleet_response || "unknown", open = OPEN === p.name;
-  return `<div class="row" data-n="${esc(p.name)}"><span class="dot ${st}"></span>
-    <div><div class="t">${esc(p.name)}${p.critical ? ' <span class="pill lv-high">Critical</span>' : ""}</div><div class="s">${esc(p.description)}</div></div>
-    <div class="meta"><span class="status">Fleet: <b>${esc(p.fleet_response || "no result yet")}</b></span></div>
-    ${open && p.resolution ? `<div class="expand"><div class="quote"><span class="faint">If it fails:</span><br>${esc(p.resolution)}</div></div>` : ""}</div>`;
-}
-
-/* ---------- Labels ---------- */
-function renderLabels() {
-  if (!D.device) { $("#root").innerHTML = noDevice; return; }
-  const all = D.labels, list = all.filter(l => !q() || (l.name + l.description + l.query).toLowerCase().includes(q()));
-  const confirmed = all.filter(l => l.consistent === true).length, withSql = all.filter(l => l.query).length;
-  const groups = [["Built in", list.filter(l => l.label_type === "builtin")], ["Set by your organization", list.filter(l => l.label_type !== "builtin")]];
-  if (MODE === "simple") {
-    $("#root").innerHTML = `<div class="simple"><div class="card hero">
-      <div><div class="big">This Mac is in ${plural(all.length, "label")}.</div>
-        <p class="muted">Labels group Macs so IT can target software, settings, and policies. Fleet decides membership by running each label's SQL on the Mac, or from a fact such as your department. Fleet only reports labels a Mac belongs to.</p></div>
-      <div class="facts">
-        <div><span>Membership confirmed on this Mac</span><b class="${confirmed === withSql ? "ok" : ""}">${confirmed} of ${withSql}</b></div>
-        <div><span>SQL sent to this Mac by Fleet</span><b>${withSql}</b></div>
-        <div><span>Last checked on this Mac</span><b>${ago(D.checks_ran_at)}</b></div>
-        <div><span>Set from a fact, not SQL</span><b>${all.length - withSql}</b></div></div></div>
-      ${groups.filter(g => g[1].length).map(([t, ls]) => `<section class="theme"><div class="theme-head"><h2>${t}</h2></div>
-        <div class="card rows" style="padding:0">${ls.map(labelRow).join("")}</div></section>`).join("")}</div>`;
-  } else {
-    detailShell(groups, l => l.name, l => `<span class="dot ${l.consistent === true ? "pass" : "unknown"}"></span><div><div class="t">${esc(l.name)}</div><div class="m">${esc(l.membership_type)}</div></div>`, labelDetail,
-      () => `<div class="card"><h2>Labels</h2><p class="muted">Pick a label to see the SQL Fleet uses for it and this Mac's answer.</p></div>`);
-  }
-  document.querySelectorAll(".row[data-n]").forEach(el => el.onclick = e => { if (e.target.closest(".expand")) return; OPEN = OPEN === el.dataset.n ? null : el.dataset.n; renderLabels(); });
-  document.querySelectorAll("[data-evidence]").forEach(el => el.onclick = () => { SEL = el.dataset.evidence; setMode("detailed"); });
-}
-function labelPub(l) { return ""; }
-function labelRow(l) {
-  const open = OPEN === l.name;
-  const what = l.query ? l.explanation.sentence : "Set from a fact Fleet knows about you or this Mac, not from SQL.";
-  return `<div class="row" data-n="${esc(l.name)}"><span class="dot ${l.consistent === true ? "pass" : "unknown"}"></span>
-    <div><div class="t">${esc(l.name)}</div><div class="s">${esc(l.description || what)}</div></div>
-    <div class="meta">${l.query ? answers(null, l.local, l.consistent, "label") : "no SQL"}<br>${labelPub(l)}</div>
-    ${open ? `<div class="expand">${l.query ? explainBlock(l.explanation) : `<p class="muted">${esc(what)}</p>`}
-      ${l.query ? `<p><button class="linkbtn" data-evidence="${esc(l.name)}">Show the SQL</button></p>` : ""}</div>` : ""}</div>`;
-}
-function labelDetail(l) {
-  return `<div class="card"><div class="faint">${esc(l.label_type)} · ${esc(l.membership_type)}</div><h2 style="font-size:18px">${esc(l.name)}</h2>
-    <p>${l.query ? answers(null, l.local, l.consistent, "label") : "No SQL. Fleet sets this label from a fact such as your department."} ${labelPub(l)}</p><p>${esc(l.description)}</p></div>
-    ${l.query ? `<div class="card"><h2>In plain language</h2>${explainBlock(l.explanation)}</div>
-    <div class="card"><h2>The question it asks</h2>${sqlBlock(l.query, "", "SQL as Fleet sent it to this Mac")}</div>` : ""}`;
-}
-
-/* ---------- Device record ---------- */
-function renderDevice() {
-  if (!D.device) { $("#root").innerHTML = noDevice; return; }
-  const d = D.device, sq = q();
-  const sw = d.software.filter(s => !sq || (s.name + s.source + s.path).toLowerCase().includes(sq));
-  const cards = d.sections.filter(s => s.items.length).map(s => `<div class="card"><h2>${esc(s.title)}</h2><div class="kv">${s.items.map(i =>
-    `<div class="k">${esc(i.label)}</div><div>${esc(String(i.value ?? "")) || '<span class="faint">empty</span>'}</div>`).join("")}</div></div>`).join("");
-  const swRows = (MODE === "simple" ? sw.slice(0, 40) : sw).map(s => ({ name: s.name, version: s.version, source: s.source,
-    "last opened": s.last_opened_at ? new Date(s.last_opened_at).toLocaleDateString() : "", vulnerabilities: s.vulnerabilities || "", ...(MODE === "simple" ? {} : { path: s.path }) }));
-  $("#root").innerHTML = `<div class="simple" style="max-width:1100px">
-    <div class="card"><div class="big" style="font-size:20px;font-weight:600">What Fleet stores about this Mac</div>
-      <p class="muted">This is the record your organization's Fleet server keeps, read with this Mac's device token. Fleet fills it from built-in queries it runs on every host. Those queries are not reports, so they do not appear in the Reports tab.</p></div>
-    <div class="grid-cards" style="margin-top:14px">${cards}</div>
-    <div class="card" style="margin-top:14px"><h2>Software: ${plural(d.software_count, "item")}</h2>
-      <p class="muted">${d.software_with_last_opened} items include when the app was last opened. Fleet uses this to find unused software and vulnerable versions. ${MODE === "simple" ? "Showing the first 40. Search, or switch to Detailed for all." : ""}</p>
-      ${table(swRows, MODE === "simple" ? 40 : 2000)}</div></div>`;
-}
-
-/* Sidebar and detail pane, shared by the policy and label tabs. */
-function detailShell(groups, key, itemHTML, detailHTML, emptyHTML) {
-  let side = "";
-  for (const [title, items] of groups) {
-    if (!items.length) continue;
-    side += `<div class="grp">${esc(title)}</div>` + items.map(x => `<div class="item ${key(x) === SEL ? "sel" : ""}" data-k="${esc(key(x))}">${itemHTML(x)}</div>`).join("");
-  }
-  const sel = groups.flatMap(g => g[1]).find(x => key(x) === SEL);
-  $("#root").innerHTML = `<div class="detail"><aside>${side}</aside><main class="pane">${sel ? detailHTML(sel) : emptyHTML()}</main></div>`;
-  document.querySelectorAll(".item[data-k]").forEach(el => el.onclick = () => { SEL = el.dataset.k; render(); });
 }
 
 render();

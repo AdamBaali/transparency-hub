@@ -16,14 +16,9 @@ osquery (any tool that runs osquery):
   thub reports [--json] [--all]      Scheduled reports (--all adds ones that no longer run)
   thub report <name> [--json]        One report: explanation, schedule, latest result
 
-Fleet (when fleetd is installed):
-  thub policies [--json]             Policies on this Mac, shown and hidden, with Fleet's and a local answer
-  thub labels [--json]               Labels this Mac is in, with their SQL and a local check
-  thub device [--json]               What Fleet stores about this Mac: identity, people, network, software
-  thub check                         Re-run label SQL on this Mac (root, or asks the app)
   thub coverage [--json]             Tables the reports use that the guide does not explain
   thub collect [--out DIR] [--owner USER] [--loop PID]
-                                    Copy fleetd's logs for non-root use (run as root)
+                                    Copy root-only data for the app (run as root)
 
 <name> matches the full name, the title, or a unique part of either.
 Without root, thub reads the copy the app keeps. Run with sudo to read everything directly.
@@ -99,27 +94,9 @@ func runCLI(_ args: [String]) -> Never {
             }
         }
         guard getuid() == 0 else { fail("collect must run as root: sudo thub collect", 1) }
-        var lastDevice = 0, lastCheck = 0
-        let request = out.appendingPathComponent("check-request")
+        let request = out.appendingPathComponent("refresh-request")
         repeat {
             collectOnce(out: out, owner: owner)
-            let now = Int(Date().timeIntervalSince1970)
-            // The device record changes slowly; every 5 minutes is enough and keeps load on Fleet low.
-            if fleetPresent(), now - lastDevice >= 300, let d = fetchDevice() {
-                try? d.write(to: out.appendingPathComponent("device.json"), options: .atomic)
-                lastDevice = now
-            }
-            // Local checks repeat Fleet's own policy and label queries, so run them hourly,
-            // like Fleet does, or right away when the app asks.
-            if fleetPresent(), now - lastCheck >= 3600 || FileManager.default.fileExists(atPath: request.path) {
-                try? FileManager.default.removeItem(at: request)
-                let device = (try? Data(contentsOf: out.appendingPathComponent("device.json")))
-                    .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
-                if device != nil, let d = try? JSONSerialization.data(withJSONObject: runChecks(device: device, knowledge: knowledge)) {
-                    try? d.write(to: out.appendingPathComponent("checks.json"), options: .atomic)
-                    lastCheck = now
-                }
-            }
             fixOwnership(out, owner: owner)
             // In loop mode, stop when the app quits so no root process outlives it.
             if let parent {
@@ -137,8 +114,8 @@ func runCLI(_ args: [String]) -> Never {
         let s = summarize(snap, knowledge: knowledge)
         if json { printJSON(s); exit(0) }
         let lv = s["levels"] as! [String: Int]
-        print("This Mac runs \(s["reports_scheduled"]!) Fleet reports, about \(s["runs_per_day"]!) times a day in total.")
-        print("Personal data level: \(lv["low"]!) low, \(lv["medium"]!) medium, \(lv["high"]!) high. Data from \(snap.source == "live" ? "fleetd's logs" : "the app's copy"), \(ago(snap.collectedAt)).\n")
+        print("This Mac runs \(s["reports_scheduled"]!) osquery reports, about \(s["runs_per_day"]!) times a day in total.")
+        print("Personal data level: \(lv["low"]!) low, \(lv["medium"]!) medium, \(lv["high"]!) high. Data from \(snap.source == "live" ? "osquery's logs" : "the app's copy"), \(ago(snap.collectedAt)).\n")
         for t in s["themes"] as! [[String: Any]] {
             let n = t["reports"] as! Int
             print("\(t["label"]!): \(n) report\(n == 1 ? "" : "s"), \(t["runs_per_day"]!) runs a day, up to \(t["level"]!)")
@@ -194,30 +171,6 @@ func runCLI(_ args: [String]) -> Never {
         }
         exit(0)
 
-    case "policies", "labels":
-        guard fleetPresent() else { fail("fleetd is not installed on this Mac.", 2) }
-        let device = loadDevice()
-        guard device != nil else { fail("No device record. Open the app once, or run with sudo while online.", 2) }
-        let checks = loadChecks()
-        if cmd == "policies" {
-            let items = assemblePolicies(device: device, knowledge: knowledge)
-            let hidden = hiddenPolicyCount(device)
-            if json { printJSON(["schema_version": schemaVersion, "policies": items, "hidden_count": hidden as Any]); exit(0) }
-            print("Fleet shows \(items.count) policies to this Mac\(hidden.map { " and runs \($0) more it does not show" } ?? "").")
-            print("Fleet does not send policy SQL to the device, so the checks themselves are not visible here.\n")
-            for p in items { print(pad(str(p["fleet_response"]).isEmpty ? "-" : str(p["fleet_response"]), 7) + str(p["name"]) + (p["critical"] as? Bool == true ? "  (critical)" : "")) }
-        } else {
-            let items = assembleLabels(device: device, knowledge: knowledge, checks: checks)
-            if json { printJSON(["schema_version": schemaVersion, "checks_ran_at": checks?["ran_at"] ?? NSNull(), "labels": items]); exit(0) }
-            print("This Mac is in \(items.count) labels. Fleet sends each label's SQL to the Mac, so this Mac can check its own membership.\n")
-            print(pad("TYPE", 13) + pad("THIS MAC", 10) + "LABEL")
-            for l in items {
-                let local = (l["consistent"] as? Bool).map { $0 ? "member" : "NOT" } ?? (str(l["query"]).isEmpty ? "no SQL" : "-")
-                print(pad(str(l["membership_type"]), 13) + pad(local, 10) + str(l["name"]))
-            }
-        }
-        exit(0)
-
     case "ondemand":
         let snap = loadSnapshot(knowledge: knowledge)
         if json { printJSON(["schema_version": schemaVersion, "instances": snap.instances.map { ["name": $0["name"]!, "on_demand_enabled": $0["on_demand_enabled"]!, "on_demand_logging": $0["on_demand_logging"]!, "on_demand": $0["on_demand"]!] }]); exit(0) }
@@ -232,33 +185,6 @@ func runCLI(_ args: [String]) -> Never {
             }
             print()
         }
-        exit(0)
-
-    case "device":
-        guard let rec = deviceRecord(loadDevice()) else { fail("No device record. Open the app once, or run with sudo while online.", 2) }
-        if json { var r = rec; r["schema_version"] = schemaVersion; printJSON(r); exit(0) }
-        print("What Fleet stores about this Mac (fleet: \(rec["fleet"]!))")
-        for s in rec["sections"] as! [[String: Any]] {
-            let items = s["items"] as! [[String: Any]]
-            if items.isEmpty { continue }
-            print("\n\(s["title"]!):")
-            for i in items { print("  " + pad(str(i["label"]), 50) + (str(i["value"]).isEmpty ? "-" : str(i["value"]))) }
-        }
-        print("\nSoftware: \(rec["software_count"]!) items, \(rec["software_with_last_opened"]!) with a last-opened time. Use --json for the list.")
-        exit(0)
-
-    case "check":
-        if getuid() != 0 {
-            try? FileManager.default.createDirectory(at: copyDir(), withIntermediateDirectories: true)
-            FileManager.default.createFile(atPath: copyDir().appendingPathComponent("check-request").path, contents: nil)
-            print("Asked the running app to re-check labels. Or run: sudo thub check")
-            exit(0)
-        }
-        let device = loadDevice()
-        let checks = runChecks(device: device, knowledge: knowledge)
-        let l = (checks["labels"] as? [String: Any]) ?? [:]
-        if json { printJSON(checks); exit(0) }
-        print("Ran \(l.count) label queries on this Mac. See: thub labels")
         exit(0)
 
     case "agents", "overlap", "evidence":

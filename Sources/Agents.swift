@@ -57,7 +57,7 @@ func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
         if !team.isEmpty, t != nil { teamToKey[team] = key }
         let b = builders[key] ?? AgentBuilder(key: key)
         if b.tool == nil { b.tool = t }
-        // Prefer the signer whose Team ID the catalog names for this tool, such as Fleet over the osquery it ships.
+        // Prefer the signer whose Team ID the catalog names for this tool, such as a management tool over the osquery build it ships.
         let own = ((b.tool?["match"] as? [String: [String]])?["team_ids"] ?? []).contains(team)
         if b.org.isEmpty || (own && !org.isEmpty) { b.org = org.isEmpty ? b.org : org }
         if b.teamID.isEmpty || own { b.teamID = team.isEmpty ? b.teamID : team }
@@ -125,8 +125,8 @@ func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
     for o in (ev["osquery"] as? [[String: Any]]) ?? [] {
         let ms = s(o["manager_signer"]), os = s(o["signer"])
         let b = str(ms["team_id"]).isEmpty
-            ? builder(team: str(os["team_id"]), org: str(os["org"]), bundle: "io.osquery.")
-            : builder(team: str(ms["team_id"]), org: str(ms["org"]), bundle: str(ms["identifier"]))
+            ? builder(team: str(os["team_id"]), org: str(os["org"]), bundle: "io.osquery.", path: str(o["binary"]))
+            : builder(team: str(ms["team_id"]), org: str(ms["org"]), bundle: str(ms["identifier"]), path: str(o["manager_path"]))
         let server = str(o["server"])
         b.add("sql_queries", "osquery \(server.isEmpty ? "with a local config" : "managed by \(server)") (socket \(str(o["socket"])))")
         if o["endpoint_security_events"] as? Bool == true { b.add("endpoint_security", "osquery is set to collect Endpoint Security events") }
@@ -154,6 +154,8 @@ func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
             "known": t != nil,
             "capabilities": caps.map { c in ["id": c, "label": capsDef[c]?["label"] ?? c, "plain": capsDef[c]?["plain"] ?? "", "level": capsDef[c]?["level"] ?? "low", "evidence": b.caps[c] ?? []] },
             "documented": (t?["documented"] as? [String]) ?? [],
+            "sources": (t?["sources"] as? [String]) ?? [],
+            "osquery_note": str(t?["osquery_note"]),
             "use_cases": ((catalog.categories[category] ?? [:])["use_cases"] as? [String]) ?? [],
             "evidence": b.evidence,
             "components": b.components.sorted(),

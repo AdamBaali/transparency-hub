@@ -31,15 +31,7 @@ The hub finds every running `osqueryd`, reads its flags, and works out which pro
 
 It also reads osquery's own status logs for on-demand queries, such as an admin's live query. osquery logs these by name when they fail, and every one when the `distributed_loginfo` flag is on. The hub says which applies, so you know whether the list is complete.
 
-This covers Fleet, Kolide, Uptycs, Elastic, Wazuh, plain osquery, and anything else that writes osquery's filesystem logs. Nothing depends on the organization publishing its configuration: the SQL, schedule, and results come from the running osquery.
-
-### Fleet extras
-
-When fleetd is installed, three more tabs read Fleet's device API, the same source as Fleet Desktop:
-
-- **Policies:** the ones Fleet shows you, with your result, and how many more Fleet runs without showing you. Fleet does not send policy SQL to the device, so the hub says so instead of guessing.
-- **Labels:** Fleet sends label SQL to the device, so the hub re-runs it to confirm membership.
-- **Device record:** what Fleet stores, including identity provider details, IP location, and software last-opened dates
+Some tools, such as Kolide and Elastic, send results through their own osquery plugins and keep no copy on the Mac. The hub still shows what they ask and how often, and says plainly that the answers are not on disk. Notes on how each tool runs osquery live in the catalog. Nothing depends on the organization publishing its configuration: the SQL, schedule, and results come from the running osquery.
 
 ## Simple and detailed
 
@@ -111,7 +103,6 @@ Only add a Team ID you have seen in a real signature (`codesign -dvv <path>`). K
 | `Sources/Evidence.swift` | Reads macOS evidence: signatures, extensions, profiles, launchd, osquery |
 | `Sources/Agents.swift` | Groups evidence by vendor, applies the catalog, finds overlap |
 | `Sources/Core.swift` | osquery reports and the table guide explainer |
-| `Sources/Fleet.swift` | Fleet plugin: policies, labels, device record |
 | `Sources/CLI.swift`, `Sources/App.swift` | The `thub` CLI and the app window |
 | `Resources/index.html` | The page |
 | `catalog/` | Tool catalog and osquery table guide |

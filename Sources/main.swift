@@ -2,12 +2,13 @@
 import Foundation
 
 let args = CommandLine.arguments
-let commands: Set<String> = ["summary", "reports", "report", "coverage", "collect", "ui-data", "policies", "labels", "device", "check", "agents", "overlap", "evidence", "ondemand", "help", "-h", "--help"]
+let commands: Set<String> = ["summary", "reports", "report", "coverage", "collect", "ui-data", "agents", "overlap", "evidence", "ondemand", "help", "-h", "--help"]
 if args.count > 1, commands.contains(args[1]) {
     runCLI(args)
-} else if isatty(STDOUT_FILENO) != 0 && args.count == 1 {
-    // Typed in a terminal with no command. Finder launches have no terminal.
-    print(usage)
-} else {
+} else if getppid() == 1 {
+    // Finder and `open` start apps through launchd. Anything else is a shell or a script.
     runApp()
+} else {
+    print(usage)
+    exit(args.count > 1 ? 1 : 0)
 }

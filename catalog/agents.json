@@ -1,91 +1,1262 @@
 {
   "version": 1,
-  "about": "Names and documented features for common device management and security tools. Detection never depends on this file: every tool is found from what macOS records. This file only adds a name, a category, and what the vendor documents the tool can do. Team IDs listed here were confirmed from code signatures; other matches use install paths, bundle ID prefixes, launchd labels, app names, or MDM server hosts.",
+  "about": "Names and documented features for common device management and security tools. Detection never depends on this file: every tool is found from what macOS records. This file only adds a name, a category, what the vendor documents the tool can do, and notes on how the tool runs osquery. Team IDs come from code signatures seen on a Mac or from vendor-published MDM profiles; each tool lists its sources, and secondary sources are marked.",
   "capabilities": {
-    "endpoint_security": {"label": "Watches programs and files", "plain": "Can see every program that starts and files that change, as it happens", "level": "high"},
-    "network": {"label": "Sees network traffic", "plain": "Can see, filter, or route network connections", "level": "high"},
-    "input_monitoring": {"label": "Sees keyboard and mouse", "plain": "Can see keyboard and mouse input", "level": "high"},
-    "screen_recording": {"label": "Records the screen", "plain": "Can capture what is on the screen", "level": "high"},
-    "full_disk_access": {"label": "Reads protected files", "plain": "Can read files in protected places, such as Mail, Messages, and other apps' data", "level": "high"},
-    "accessibility": {"label": "Controls other apps", "plain": "Can read and control other apps' windows", "level": "high"},
-    "device_management": {"label": "Manages the Mac", "plain": "Can install apps and settings, change security options, lock, or erase this Mac", "level": "medium"},
-    "sql_queries": {"label": "Asks SQL questions", "plain": "Can ask detailed questions about this Mac with SQL, on a schedule or on demand", "level": "medium"},
-    "always_on": {"label": "Always running as root", "plain": "Runs in the background as the system administrator, starting with the Mac", "level": "low"},
-    "other_permission": {"label": "Other privacy permission", "plain": "Has a privacy permission granted by a configuration profile", "level": "low"}
+    "endpoint_security": {
+      "label": "Watches programs and files",
+      "plain": "Can see every program that starts and files that change, as it happens",
+      "level": "high"
+    },
+    "network": {
+      "label": "Sees network traffic",
+      "plain": "Can see, filter, or route network connections",
+      "level": "high"
+    },
+    "input_monitoring": {
+      "label": "Sees keyboard and mouse",
+      "plain": "Can see keyboard and mouse input",
+      "level": "high"
+    },
+    "screen_recording": {
+      "label": "Records the screen",
+      "plain": "Can capture what is on the screen",
+      "level": "high"
+    },
+    "full_disk_access": {
+      "label": "Reads protected files",
+      "plain": "Can read files in protected places, such as Mail, Messages, and other apps' data",
+      "level": "high"
+    },
+    "accessibility": {
+      "label": "Controls other apps",
+      "plain": "Can read and control other apps' windows",
+      "level": "high"
+    },
+    "device_management": {
+      "label": "Manages the Mac",
+      "plain": "Can install apps and settings, change security options, lock, or erase this Mac",
+      "level": "medium"
+    },
+    "sql_queries": {
+      "label": "Asks SQL questions",
+      "plain": "Can ask detailed questions about this Mac with SQL, on a schedule or on demand",
+      "level": "medium"
+    },
+    "always_on": {
+      "label": "Always running as root",
+      "plain": "Runs in the background as the system administrator, starting with the Mac",
+      "level": "low"
+    },
+    "other_permission": {
+      "label": "Other privacy permission",
+      "plain": "Has a privacy permission granted by a configuration profile",
+      "level": "low"
+    }
   },
   "tcc_services": {
-    "SystemPolicyAllFiles": {"capability": "full_disk_access", "label": "Full Disk Access"},
-    "ListenEvent": {"capability": "input_monitoring", "label": "Input Monitoring"},
-    "PostEvent": {"capability": "accessibility", "label": "Send keyboard and mouse events"},
-    "Accessibility": {"capability": "accessibility", "label": "Accessibility"},
-    "ScreenCapture": {"capability": "screen_recording", "label": "Screen Recording"},
-    "SystemPolicySysAdminFiles": {"capability": "full_disk_access", "label": "Administrator files"},
-    "SystemPolicyDocumentsFolder": {"capability": "full_disk_access", "label": "Documents folder"},
-    "SystemPolicyDesktopFolder": {"capability": "full_disk_access", "label": "Desktop folder"},
-    "SystemPolicyDownloadsFolder": {"capability": "full_disk_access", "label": "Downloads folder"},
-    "SystemPolicyNetworkVolumes": {"capability": "other_permission", "label": "Network volumes"},
-    "SystemPolicyRemovableVolumes": {"capability": "other_permission", "label": "Removable volumes"},
-    "AppleEvents": {"capability": "accessibility", "label": "Control other apps with Apple Events"},
-    "BluetoothAlways": {"capability": "other_permission", "label": "Bluetooth"},
-    "Camera": {"capability": "other_permission", "label": "Camera"},
-    "Microphone": {"capability": "other_permission", "label": "Microphone"}
+    "SystemPolicyAllFiles": {
+      "capability": "full_disk_access",
+      "label": "Full Disk Access"
+    },
+    "ListenEvent": {
+      "capability": "input_monitoring",
+      "label": "Input Monitoring"
+    },
+    "PostEvent": {
+      "capability": "accessibility",
+      "label": "Send keyboard and mouse events"
+    },
+    "Accessibility": {
+      "capability": "accessibility",
+      "label": "Accessibility"
+    },
+    "ScreenCapture": {
+      "capability": "screen_recording",
+      "label": "Screen Recording"
+    },
+    "SystemPolicySysAdminFiles": {
+      "capability": "full_disk_access",
+      "label": "Administrator files"
+    },
+    "SystemPolicyDocumentsFolder": {
+      "capability": "full_disk_access",
+      "label": "Documents folder"
+    },
+    "SystemPolicyDesktopFolder": {
+      "capability": "full_disk_access",
+      "label": "Desktop folder"
+    },
+    "SystemPolicyDownloadsFolder": {
+      "capability": "full_disk_access",
+      "label": "Downloads folder"
+    },
+    "SystemPolicyNetworkVolumes": {
+      "capability": "other_permission",
+      "label": "Network volumes"
+    },
+    "SystemPolicyRemovableVolumes": {
+      "capability": "other_permission",
+      "label": "Removable volumes"
+    },
+    "AppleEvents": {
+      "capability": "accessibility",
+      "label": "Control other apps with Apple Events"
+    },
+    "BluetoothAlways": {
+      "capability": "other_permission",
+      "label": "Bluetooth"
+    },
+    "Camera": {
+      "capability": "other_permission",
+      "label": "Camera"
+    },
+    "Microphone": {
+      "capability": "other_permission",
+      "label": "Microphone"
+    }
   },
   "categories": {
-    "edr": {"label": "Endpoint security (EDR and antivirus)", "blurb": "Detects and stops malware and attacks.", "use_cases": ["Detect malware and suspicious behavior", "Investigate security incidents", "Isolate a compromised Mac"]},
-    "osquery": {"label": "osquery-based visibility", "blurb": "Asks the Mac questions in SQL with osquery.", "use_cases": ["Software and hardware inventory", "Compliance checks", "Vulnerability detection", "Incident investigation"]},
-    "mdm": {"label": "Device management (MDM)", "blurb": "Installs apps and settings and keeps the Mac compliant.", "use_cases": ["Install and update apps", "Enforce encryption and passcodes", "Lock or erase a lost Mac"]},
-    "identity": {"label": "Identity and device trust", "blurb": "Checks the Mac before letting you sign in to work apps.", "use_cases": ["Passwordless sign-in", "Block sign-in from unsafe devices"]},
-    "network_security": {"label": "Network security and VPN", "blurb": "Routes or inspects traffic to protect it.", "use_cases": ["Private access to work apps", "Block malicious sites", "Inspect web traffic"]},
-    "dlp": {"label": "Data loss prevention", "blurb": "Watches for company data leaving the Mac.", "use_cases": ["Detect files copied to USB or personal cloud", "Alert on unusual data movement"]},
-    "app_control": {"label": "App control", "blurb": "Decides which programs may run.", "use_cases": ["Block unapproved software", "Allow only signed apps"]},
-    "experience": {"label": "Digital experience monitoring", "blurb": "Measures performance and app use to fix problems.", "use_cases": ["Find slow or crashing apps", "Measure app adoption"]},
-    "activity_monitoring": {"label": "Employee activity monitoring", "blurb": "Records how the computer is used.", "use_cases": ["Track time and app use", "Take screenshots"]},
-    "asset_tracking": {"label": "Asset tracking", "blurb": "Finds and protects the device itself.", "use_cases": ["Locate a lost device", "Persist through reinstalls"]},
-    "other": {"label": "Other background software", "blurb": "Runs in the background but is not known to monitor the Mac.", "use_cases": []}
+    "edr": {
+      "label": "Endpoint security (EDR and antivirus)",
+      "blurb": "Detects and stops malware and attacks.",
+      "use_cases": [
+        "Detect malware and suspicious behavior",
+        "Investigate security incidents",
+        "Isolate a compromised Mac"
+      ]
+    },
+    "osquery": {
+      "label": "osquery-based visibility",
+      "blurb": "Asks the Mac questions in SQL with osquery.",
+      "use_cases": [
+        "Software and hardware inventory",
+        "Compliance checks",
+        "Vulnerability detection",
+        "Incident investigation"
+      ]
+    },
+    "mdm": {
+      "label": "Device management (MDM)",
+      "blurb": "Installs apps and settings and keeps the Mac compliant.",
+      "use_cases": [
+        "Install and update apps",
+        "Enforce encryption and passcodes",
+        "Lock or erase a lost Mac"
+      ]
+    },
+    "identity": {
+      "label": "Identity and device trust",
+      "blurb": "Checks the Mac before letting you sign in to work apps.",
+      "use_cases": [
+        "Passwordless sign-in",
+        "Block sign-in from unsafe devices"
+      ]
+    },
+    "network_security": {
+      "label": "Network security and VPN",
+      "blurb": "Routes or inspects traffic to protect it.",
+      "use_cases": [
+        "Private access to work apps",
+        "Block malicious sites",
+        "Inspect web traffic"
+      ]
+    },
+    "dlp": {
+      "label": "Data loss prevention",
+      "blurb": "Watches for company data leaving the Mac.",
+      "use_cases": [
+        "Detect files copied to USB or personal cloud",
+        "Alert on unusual data movement"
+      ]
+    },
+    "app_control": {
+      "label": "App control",
+      "blurb": "Decides which programs may run.",
+      "use_cases": [
+        "Block unapproved software",
+        "Allow only signed apps"
+      ]
+    },
+    "experience": {
+      "label": "Digital experience monitoring",
+      "blurb": "Measures performance and app use to fix problems.",
+      "use_cases": [
+        "Find slow or crashing apps",
+        "Measure app adoption"
+      ]
+    },
+    "activity_monitoring": {
+      "label": "Employee activity monitoring",
+      "blurb": "Records how the computer is used.",
+      "use_cases": [
+        "Track time and app use",
+        "Take screenshots"
+      ]
+    },
+    "asset_tracking": {
+      "label": "Asset tracking",
+      "blurb": "Finds and protects the device itself.",
+      "use_cases": [
+        "Locate a lost device",
+        "Persist through reinstalls"
+      ]
+    },
+    "other": {
+      "label": "Other background software",
+      "blurb": "Runs in the background but is not known to monitor the Mac.",
+      "use_cases": []
+    }
   },
   "tools": [
-    {"id": "fleet", "name": "Fleet", "category": "osquery", "match": {"team_ids": ["8VBZ3948LU"], "paths": ["/opt/orbit/"], "bundle_prefixes": ["com.fleetdm."], "labels": ["com.fleetdm."], "mdm_hosts": ["fleetdm.com"]}, "documented": ["Live and scheduled osquery reports", "Policies: yes or no checks run about every hour", "Scripts run as root on request", "Software install and patching", "Apple MDM"]},
-    {"id": "osquery", "name": "osquery", "category": "osquery", "match": {"team_ids": ["3522FA9PXF"], "paths": ["/opt/osquery/", "/usr/local/bin/osqueryd", "/var/osquery/"], "bundle_prefixes": ["io.osquery."], "labels": ["io.osquery."]}, "documented": ["Scheduled SQL queries defined in a config file or by a server"]},
-    {"id": "kolide", "name": "Kolide", "category": "osquery", "match": {"bundle_prefixes": ["com.kolide."], "labels": ["com.kolide."], "names": ["Kolide"]}, "documented": ["osquery-based device checks before sign-in", "Live queries by admins"]},
-    {"id": "uptycs", "name": "Uptycs", "category": "osquery", "match": {"bundle_prefixes": ["com.uptycs."], "labels": ["com.uptycs."], "names": ["Uptycs"]}, "documented": ["osquery-based security telemetry and compliance"]},
-    {"id": "elastic", "name": "Elastic Agent and Defend", "category": "edr", "match": {"bundle_prefixes": ["co.elastic."], "labels": ["co.elastic."], "names": ["Elastic Agent", "ElasticEndpoint"]}, "documented": ["Endpoint detection and response", "osquery manager integration for live and scheduled queries"]},
-    {"id": "wazuh", "name": "Wazuh", "category": "edr", "match": {"bundle_prefixes": ["com.wazuh."], "labels": ["com.wazuh."], "names": ["wazuh-agent"]}, "documented": ["Security monitoring and log collection", "Optional osquery module"]},
-    {"id": "crowdstrike", "name": "CrowdStrike Falcon", "category": "edr", "match": {"bundle_prefixes": ["com.crowdstrike."], "labels": ["com.crowdstrike."], "names": ["Falcon"]}, "documented": ["Endpoint detection and response", "Real Time Response: admins can run commands and collect files remotely", "Search of recorded process, file, and network activity"]},
-    {"id": "sentinelone", "name": "SentinelOne", "category": "edr", "match": {"bundle_prefixes": ["com.sentinelone."], "labels": ["com.sentinelone."], "names": ["SentinelOne"]}, "documented": ["Endpoint detection and response", "Deep Visibility search of recorded activity", "Remote scripts and remote shell"]},
-    {"id": "defender", "name": "Microsoft Defender for Endpoint", "category": "edr", "match": {"bundle_prefixes": ["com.microsoft.wdav"], "labels": ["com.microsoft.wdav", "com.microsoft.fresno"], "names": ["Microsoft Defender"]}, "documented": ["Endpoint detection and response", "Advanced hunting: KQL search of recorded activity", "Live response: admins can run commands remotely"]},
-    {"id": "jamf_protect", "name": "Jamf Protect", "category": "edr", "match": {"bundle_prefixes": ["com.jamf.protect"], "labels": ["com.jamf.protect"], "names": ["JamfProtect"]}, "documented": ["Endpoint detection and compliance monitoring"]},
-    {"id": "sophos", "name": "Sophos", "category": "edr", "match": {"bundle_prefixes": ["com.sophos."], "labels": ["com.sophos."]}, "documented": ["Antivirus and endpoint detection", "Live Discover: osquery-based queries across devices"]},
-    {"id": "carbonblack", "name": "Carbon Black", "category": "edr", "match": {"bundle_prefixes": ["com.carbonblack.", "com.vmware.carbonblack"], "labels": ["com.carbonblack.", "com.vmware.carbonblack"]}, "documented": ["Endpoint detection and response", "Live Query: osquery-based queries"]},
-    {"id": "paloalto", "name": "Palo Alto Networks", "category": "network_security", "match": {"bundle_prefixes": ["com.paloaltonetworks."], "labels": ["com.paloaltonetworks."], "names": ["GlobalProtect", "Cortex XDR"]}, "documented": ["VPN and network security", "Cortex XDR endpoint detection"]},
-    {"id": "trendmicro", "name": "Trend Micro", "category": "edr", "match": {"bundle_prefixes": ["com.trendmicro."], "labels": ["com.trendmicro."]}, "documented": ["Antivirus and endpoint detection"]},
-    {"id": "bitdefender", "name": "Bitdefender", "category": "edr", "match": {"bundle_prefixes": ["com.bitdefender."], "labels": ["com.bitdefender."]}, "documented": ["Antivirus and endpoint detection"]},
-    {"id": "eset", "name": "ESET", "category": "edr", "match": {"bundle_prefixes": ["com.eset."], "labels": ["com.eset."]}, "documented": ["Antivirus and endpoint detection"]},
-    {"id": "malwarebytes", "name": "Malwarebytes", "category": "edr", "match": {"bundle_prefixes": ["com.malwarebytes."], "labels": ["com.malwarebytes."]}, "documented": ["Antivirus"]},
-    {"id": "huntress", "name": "Huntress", "category": "edr", "match": {"bundle_prefixes": ["com.huntress."], "labels": ["com.huntress."]}, "documented": ["Managed detection and response"]},
-    {"id": "rapid7", "name": "Rapid7 Insight Agent", "category": "edr", "match": {"bundle_prefixes": ["com.rapid7."], "labels": ["com.rapid7."], "names": ["ir_agent"]}, "documented": ["Vulnerability scanning and detection"]},
-    {"id": "tanium", "name": "Tanium", "category": "edr", "match": {"bundle_prefixes": ["com.tanium."], "labels": ["com.tanium."], "names": ["TaniumClient"]}, "documented": ["Questions: real-time queries across devices", "Actions: admins can run packages and scripts"]},
-    {"id": "santa", "name": "Santa", "category": "app_control", "match": {"team_ids": ["ZMCG7MLDV9"], "bundle_prefixes": ["com.northpolesec.santa", "com.google.santa"], "labels": ["com.northpolesec.santa", "com.google.santa"]}, "documented": ["Allows or blocks programs by signature", "Logs program starts and, if configured, file access"]},
-    {"id": "jamf", "name": "Jamf Pro", "category": "mdm", "match": {"bundle_prefixes": ["com.jamf.management", "com.jamfsoftware."], "labels": ["com.jamf.management", "com.jamfsoftware."], "mdm_hosts": ["jamfcloud.com"]}, "documented": ["Apple MDM", "Policies and extension attributes run scripts as root"]},
-    {"id": "kandji", "name": "Kandji", "category": "mdm", "match": {"bundle_prefixes": ["io.kandji."], "labels": ["io.kandji."], "mdm_hosts": ["kandji.io"]}, "documented": ["Apple MDM", "Custom scripts run as root"]},
-    {"id": "intune", "name": "Microsoft Intune", "category": "mdm", "match": {"bundle_prefixes": ["com.microsoft.CompanyPortalMac", "com.microsoft.intune"], "labels": ["com.microsoft.intune"], "mdm_hosts": ["manage.microsoft.com"]}, "documented": ["Apple MDM", "Shell scripts run as root", "Device compliance for sign-in"]},
-    {"id": "workspaceone", "name": "Workspace ONE UEM", "category": "mdm", "match": {"bundle_prefixes": ["com.airwatch.", "com.vmware.hub", "com.omnissa."], "labels": ["com.airwatch.", "com.omnissa."], "mdm_hosts": ["awmdm.com"]}, "documented": ["Apple MDM", "Scripts and sensors that collect device data"]},
-    {"id": "workspaceone_deem", "name": "Workspace ONE DEEM", "category": "experience", "match": {"team_ids": ["S2ZMFGQM93"], "paths": ["/usr/local/bin/ws1", "/usr/local/bin/deemd"], "bundle_prefixes": ["com.ws1."], "labels": ["com.ws1."]}, "documented": ["Digital employee experience monitoring: app, device, and network performance"]},
-    {"id": "mosyle", "name": "Mosyle", "category": "mdm", "match": {"bundle_prefixes": ["com.mosyle."], "labels": ["com.mosyle."], "mdm_hosts": ["mosyle.com"]}, "documented": ["Apple MDM"]},
-    {"id": "addigy", "name": "Addigy", "category": "mdm", "match": {"bundle_prefixes": ["com.addigy."], "labels": ["com.addigy."], "mdm_hosts": ["addigy.com"]}, "documented": ["Apple MDM", "Remote scripts and live terminal"]},
-    {"id": "jumpcloud", "name": "JumpCloud", "category": "mdm", "match": {"bundle_prefixes": ["com.jumpcloud."], "labels": ["com.jumpcloud."], "mdm_hosts": ["jumpcloud.com"]}, "documented": ["Directory and MDM", "Remote commands"]},
-    {"id": "simplemdm", "name": "SimpleMDM", "category": "mdm", "match": {"mdm_hosts": ["simplemdm.com"]}, "documented": ["Apple MDM"]},
-    {"id": "okta", "name": "Okta Verify", "category": "identity", "match": {"team_ids": ["B7F62B65BN"], "bundle_prefixes": ["com.okta."], "labels": ["com.okta."]}, "documented": ["Passwordless sign-in", "Device assurance: checks settings such as OS version, disk encryption, and screen lock at sign-in"]},
-    {"id": "google_ev", "name": "Google Endpoint Verification", "category": "identity", "match": {"names": ["Endpoint Verification"]}, "documented": ["Sends device details to Google to decide access"]},
-    {"id": "zscaler", "name": "Zscaler", "category": "network_security", "match": {"bundle_prefixes": ["com.zscaler."], "labels": ["com.zscaler."], "names": ["Zscaler"]}, "documented": ["Routes web traffic through a cloud proxy that can inspect it"]},
-    {"id": "netskope", "name": "Netskope", "category": "network_security", "match": {"bundle_prefixes": ["com.netskope."], "labels": ["com.netskope."], "names": ["Netskope"]}, "documented": ["Routes web traffic through a cloud proxy that can inspect it"]},
-    {"id": "cisco", "name": "Cisco Secure Client", "category": "network_security", "match": {"bundle_prefixes": ["com.cisco.anyconnect", "com.cisco.secureclient", "com.opendns."], "labels": ["com.cisco.anyconnect", "com.cisco.secureclient", "com.opendns."]}, "documented": ["VPN", "Umbrella DNS filtering"]},
-    {"id": "cloudflare", "name": "Cloudflare WARP", "category": "network_security", "match": {"bundle_prefixes": ["com.cloudflare."], "labels": ["com.cloudflare."]}, "documented": ["Zero trust access", "DNS and web filtering"]},
-    {"id": "code42", "name": "Code42 Incydr", "category": "dlp", "match": {"bundle_prefixes": ["com.code42."], "labels": ["com.code42."]}, "documented": ["Watches files moved to USB, cloud, and browsers"]},
-    {"id": "teramind", "name": "Teramind", "category": "activity_monitoring", "match": {"names": ["Teramind"]}, "documented": ["Screenshots, app and website tracking, and keystroke logging"]},
-    {"id": "activtrak", "name": "ActivTrak", "category": "activity_monitoring", "match": {"names": ["ActivTrak"]}, "documented": ["App and website tracking and screenshots"]},
-    {"id": "hubstaff", "name": "Hubstaff", "category": "activity_monitoring", "match": {"bundle_prefixes": ["com.netsoft.Hubstaff"], "names": ["Hubstaff"]}, "documented": ["Time tracking, activity levels, and screenshots"]},
-    {"id": "timedoctor", "name": "Time Doctor", "category": "activity_monitoring", "match": {"names": ["Time Doctor"]}, "documented": ["Time tracking, app and website use, and screenshots"]},
-    {"id": "absolute", "name": "Absolute", "category": "asset_tracking", "match": {"bundle_prefixes": ["com.absolute."], "labels": ["com.absolute."]}, "documented": ["Device location and persistence"]},
-    {"id": "datadog", "name": "Datadog Agent", "category": "experience", "match": {"bundle_prefixes": ["com.datadoghq."], "labels": ["com.datadoghq."]}, "documented": ["System metrics and log collection"]}
+    {
+      "id": "fleet",
+      "name": "Fleet",
+      "category": "osquery",
+      "match": {
+        "team_ids": [
+          "8VBZ3948LU"
+        ],
+        "paths": [
+          "/opt/orbit/"
+        ],
+        "bundle_prefixes": [
+          "com.fleetdm."
+        ],
+        "labels": [
+          "com.fleetdm."
+        ],
+        "mdm_hosts": [
+          "fleetdm.com"
+        ]
+      },
+      "documented": [
+        "Live and scheduled osquery reports",
+        "Policies: yes or no checks run about every hour",
+        "Scripts run as root on request",
+        "Software install and patching",
+        "Apple MDM"
+      ],
+      "sources": [
+        "Team ID from a code signature on a Mac",
+        "https://github.com/fleetdm/fleet/blob/main/orbit/pkg/osquery/flags.go"
+      ],
+      "osquery_note": "Keeps a copy of every result in /opt/orbit/osquery_log and sends it to the Fleet server.",
+      "query_names": [
+        {
+          "pattern": "^fleet_detail_query_(.+)$",
+          "kind": "Built-in Fleet detail query"
+        },
+        {
+          "pattern": "^fleet_policy_query_(\\d+)$",
+          "kind": "Fleet policy"
+        },
+        {
+          "pattern": "^fleet_label_query_(\\d+)$",
+          "kind": "Fleet label"
+        },
+        {
+          "pattern": "^fleet_distributed_query_(\\d+)$",
+          "kind": "Live query run by an admin"
+        }
+      ]
+    },
+    {
+      "id": "osquery",
+      "name": "osquery",
+      "category": "osquery",
+      "match": {
+        "team_ids": [
+          "3522FA9PXF"
+        ],
+        "paths": [
+          "/opt/osquery/",
+          "/usr/local/bin/osqueryd",
+          "/var/osquery/"
+        ],
+        "bundle_prefixes": [
+          "io.osquery."
+        ],
+        "labels": [
+          "io.osquery."
+        ]
+      },
+      "documented": [
+        "Scheduled SQL queries defined in a config file or by a server"
+      ],
+      "sources": [
+        "Team ID from a code signature on a Mac",
+        "https://osquery.readthedocs.io/en/stable/installation/install-macos/",
+        "https://osquery.readthedocs.io/en/stable/installation/cli-flags/"
+      ],
+      "osquery_note": "Plain osquery reads /var/osquery/osquery.conf unless told otherwise, and writes results to /var/log/osquery."
+    },
+    {
+      "id": "kolide",
+      "name": "Kolide (1Password Device Trust)",
+      "category": "osquery",
+      "match": {
+        "bundle_prefixes": [
+          "com.kolide."
+        ],
+        "labels": [
+          "com.kolide.",
+          "com.kolide-k2."
+        ],
+        "names": [
+          "Kolide"
+        ],
+        "team_ids": [
+          "X98UFR7HA3",
+          "YZ3EM74M78"
+        ],
+        "paths": [
+          "/usr/local/kolide-k2/",
+          "/var/kolide-k2/"
+        ]
+      },
+      "documented": [
+        "osquery-based device checks before sign-in",
+        "Live Query by admins"
+      ],
+      "sources": [
+        "https://support.1password.com/device-trust-macos-deployment-guide/",
+        "https://github.com/kolide/launcher/blob/main/pkg/osquery/runtime/osqueryinstance.go"
+      ],
+      "osquery_note": "Kolide's launcher serves osquery's config, results, and live queries through its own plugin, so results and live queries do not appear in osquery's logs on the Mac."
+    },
+    {
+      "id": "uptycs",
+      "name": "Uptycs",
+      "category": "osquery",
+      "match": {
+        "bundle_prefixes": [
+          "com.uptycs."
+        ],
+        "labels": [
+          "com.uptycs."
+        ],
+        "names": [
+          "Uptycs"
+        ]
+      },
+      "documented": [
+        "osquery-based security telemetry and compliance"
+      ],
+      "sources": [
+        "Product page only; macOS layout not documented publicly"
+      ]
+    },
+    {
+      "id": "elastic",
+      "name": "Elastic Agent and Defend",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "co.elastic."
+        ],
+        "labels": [
+          "co.elastic."
+        ],
+        "names": [
+          "Elastic Agent",
+          "ElasticEndpoint"
+        ],
+        "team_ids": [
+          "2BT3HPN62Z"
+        ],
+        "paths": [
+          "/Library/Elastic/",
+          "/Applications/ElasticEndpoint.app"
+        ]
+      },
+      "documented": [
+        "Endpoint detection and response",
+        "Osquery Manager: live and scheduled queries",
+        "Response actions: isolate, run scripts, collect files"
+      ],
+      "sources": [
+        "https://www.elastic.co/docs/solutions/security/configure-elastic-defend/deploy-on-macos-with-mdm",
+        "https://github.com/elastic/beats/blob/main/x-pack/osquerybeat/beater/osquerybeat.go"
+      ],
+      "osquery_note": "Elastic's osquerybeat serves osquery's config and results through its own plugin and runs live queries as agent actions, so neither appears in osquery's logs on the Mac."
+    },
+    {
+      "id": "wazuh",
+      "name": "Wazuh",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.wazuh."
+        ],
+        "labels": [
+          "com.wazuh."
+        ],
+        "names": [
+          "wazuh-agent"
+        ]
+      },
+      "documented": [
+        "Security monitoring and log collection",
+        "Optional osquery module"
+      ]
+    },
+    {
+      "id": "crowdstrike",
+      "name": "CrowdStrike Falcon",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.crowdstrike."
+        ],
+        "labels": [
+          "com.crowdstrike."
+        ],
+        "names": [
+          "Falcon"
+        ],
+        "team_ids": [
+          "X9E956P446"
+        ]
+      },
+      "documented": [
+        "Endpoint detection and response",
+        "Real Time Response: admins can run commands and collect files remotely"
+      ],
+      "sources": [
+        "Team ID from a third-party MDM guide: https://www.hexnode.com/mobile-device-management/help/how-to-deploy-crowdstrike-falcon-sensor-to-your-mac-devices-using-hexnode-uem.md",
+        "https://crowdstrike.com/blog/tech-center/remote_remediation_real_time_response"
+      ]
+    },
+    {
+      "id": "sentinelone",
+      "name": "SentinelOne",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.sentinelone."
+        ],
+        "labels": [
+          "com.sentinelone."
+        ],
+        "names": [
+          "SentinelOne"
+        ],
+        "team_ids": [
+          "4AYE5J54KN"
+        ]
+      },
+      "documented": [
+        "Endpoint detection and response",
+        "RemoteOps scripts and Remote Shell"
+      ],
+      "sources": [
+        "Team ID from a third-party MDM guide: https://support.guardz.com/en/articles/10324412-installing-sentinelone-macos-agents-with-mdm-tools",
+        "https://www.sentinelone.com/blog/full-remote-shell/"
+      ]
+    },
+    {
+      "id": "defender",
+      "name": "Microsoft Defender for Endpoint",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.microsoft.wdav",
+          "com.microsoft.dlp"
+        ],
+        "labels": [
+          "com.microsoft.wdav",
+          "com.microsoft.fresno"
+        ],
+        "names": [
+          "Microsoft Defender"
+        ],
+        "team_ids": [],
+        "paths": [
+          "/Applications/Microsoft Defender.app"
+        ]
+      },
+      "documented": [
+        "Endpoint detection and response",
+        "Advanced hunting: KQL search of recorded activity",
+        "Live response: admins can run commands remotely"
+      ],
+      "sources": [
+        "https://github.com/microsoft/mdatp-xplat/blob/master/macos/mobileconfig/profiles/sysext.mobileconfig",
+        "https://learn.microsoft.com/en-us/defender-endpoint/live-response"
+      ]
+    },
+    {
+      "id": "jamf_protect",
+      "name": "Jamf Protect",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.jamf.protect"
+        ],
+        "labels": [
+          "com.jamf.protect"
+        ],
+        "names": [
+          "JamfProtect"
+        ],
+        "paths": [
+          "/Applications/JamfProtect.app"
+        ]
+      },
+      "documented": [
+        "Endpoint detection and compliance monitoring"
+      ],
+      "sources": [
+        "https://learn.jamf.com/r/en-US/jamf-protect-documentation/Installation_Files"
+      ]
+    },
+    {
+      "id": "sophos",
+      "name": "Sophos",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.sophos."
+        ],
+        "labels": [
+          "com.sophos."
+        ],
+        "team_ids": [
+          "2H5GFH3774"
+        ]
+      },
+      "documented": [
+        "Antivirus and endpoint detection",
+        "Live Discover: osquery-based queries across devices"
+      ],
+      "sources": [
+        "https://docs.sophos.com/central/customer/help/en-Us/PeopleAndDevices/ProtectDevices/EndpointProtection/MacCheckSecurityPermissions/",
+        "https://docs.sophos.com/central/customer/help/en-us/ManageYourProducts/ThreatAnalysisCenter/LiveDiscover/"
+      ]
+    },
+    {
+      "id": "carbonblack",
+      "name": "Carbon Black",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.carbonblack.",
+          "com.vmware.carbonblack"
+        ],
+        "labels": [
+          "com.carbonblack.",
+          "com.vmware.carbonblack"
+        ],
+        "paths": [
+          "/Applications/VMware Carbon Black Cloud/"
+        ]
+      },
+      "documented": [
+        "Endpoint detection and response",
+        "Live Query: osquery-based queries"
+      ],
+      "sources": [
+        "https://knowledge.broadcom.com/external/article/292162/audit-and-remediation-what-is-live-query.html"
+      ]
+    },
+    {
+      "id": "paloalto",
+      "name": "Palo Alto GlobalProtect",
+      "category": "network_security",
+      "match": {
+        "bundle_prefixes": [
+          "com.paloaltonetworks."
+        ],
+        "labels": [
+          "com.paloaltonetworks.",
+          "com.paloaltonetworks.gp."
+        ],
+        "names": [
+          "GlobalProtect",
+          "Cortex XDR"
+        ],
+        "team_ids": [
+          "PXPZ95SK77"
+        ]
+      },
+      "documented": [
+        "VPN with a system extension that can see network traffic"
+      ],
+      "sources": [
+        "https://docs.paloaltonetworks.com/globalprotect/administration/globalprotect-apps/deploy-the-globalprotect-app-on-mobiles/manage-the-globalprotect-app-using-jamf/manage-the-globalprotect-app-for-macos-using-jamf-pro/create-a-single-configuration-profile-for-the-globalprotect-app-for-macos"
+      ]
+    },
+    {
+      "id": "trendmicro",
+      "name": "Trend Micro",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.trendmicro."
+        ],
+        "labels": [
+          "com.trendmicro."
+        ]
+      },
+      "documented": [
+        "Antivirus and endpoint detection"
+      ]
+    },
+    {
+      "id": "bitdefender",
+      "name": "Bitdefender",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.bitdefender."
+        ],
+        "labels": [
+          "com.bitdefender."
+        ]
+      },
+      "documented": [
+        "Antivirus and endpoint detection"
+      ]
+    },
+    {
+      "id": "eset",
+      "name": "ESET",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.eset."
+        ],
+        "labels": [
+          "com.eset."
+        ]
+      },
+      "documented": [
+        "Antivirus and endpoint detection"
+      ]
+    },
+    {
+      "id": "malwarebytes",
+      "name": "Malwarebytes",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.malwarebytes."
+        ],
+        "labels": [
+          "com.malwarebytes."
+        ]
+      },
+      "documented": [
+        "Antivirus"
+      ]
+    },
+    {
+      "id": "huntress",
+      "name": "Huntress",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.huntress."
+        ],
+        "labels": [
+          "com.huntress."
+        ],
+        "team_ids": [
+          "7W6HQ9J9XA"
+        ],
+        "paths": [
+          "/Library/Application Support/Huntress/"
+        ]
+      },
+      "documented": [
+        "Managed detection and response",
+        "Host isolation"
+      ],
+      "sources": [
+        "https://raw.githubusercontent.com/huntresslabs/deployment-scripts/main/macOS/HuntressSystemExtensionProfile.mobileconfig"
+      ]
+    },
+    {
+      "id": "rapid7",
+      "name": "Rapid7 Insight Agent",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.rapid7."
+        ],
+        "labels": [
+          "com.rapid7."
+        ],
+        "names": [
+          "ir_agent"
+        ],
+        "team_ids": [
+          "UL6CGN7MAL"
+        ],
+        "paths": [
+          "/opt/rapid7/"
+        ]
+      },
+      "documented": [
+        "Vulnerability scanning and detection",
+        "Velociraptor queries through the agent"
+      ],
+      "sources": [
+        "https://docs.rapid7.com/insight-agent/mac-installation/"
+      ]
+    },
+    {
+      "id": "tanium",
+      "name": "Tanium",
+      "category": "edr",
+      "match": {
+        "bundle_prefixes": [
+          "com.tanium."
+        ],
+        "labels": [
+          "com.tanium."
+        ],
+        "names": [
+          "TaniumClient"
+        ],
+        "team_ids": [
+          "TZTPM3VTUU"
+        ],
+        "paths": [
+          "/Library/Tanium/"
+        ]
+      },
+      "documented": [
+        "Questions: real-time queries across devices",
+        "Actions: admins can run packages and scripts"
+      ],
+      "sources": [
+        "https://help.tanium.com/bundle/ug_client_cloud/page/_userguides_reuse/client/deploy_package_mac.html",
+        "https://help.tanium.com/bundle/ug_interact_cloud/page/interact/overview.html"
+      ]
+    },
+    {
+      "id": "santa",
+      "name": "Santa",
+      "category": "app_control",
+      "match": {
+        "team_ids": [
+          "ZMCG7MLDV9"
+        ],
+        "bundle_prefixes": [
+          "com.northpolesec.santa",
+          "com.google.santa"
+        ],
+        "labels": [
+          "com.northpolesec.santa",
+          "com.google.santa"
+        ]
+      },
+      "documented": [
+        "Allows or blocks programs by signature",
+        "Logs program starts and, if configured, file access"
+      ],
+      "sources": [
+        "Team ID from a code signature on a Mac",
+        "https://github.com/northpolesec/santa/blob/main/docs/docs/deployment/profile-system-extension.md"
+      ]
+    },
+    {
+      "id": "jamf",
+      "name": "Jamf Pro",
+      "category": "mdm",
+      "match": {
+        "bundle_prefixes": [
+          "com.jamf.management",
+          "com.jamfsoftware."
+        ],
+        "labels": [
+          "com.jamf.management",
+          "com.jamfsoftware."
+        ],
+        "mdm_hosts": [
+          "jamfcloud.com"
+        ],
+        "team_ids": [
+          "483DWKW443"
+        ],
+        "paths": [
+          "/usr/local/jamf/",
+          "/Library/Application Support/JAMF/"
+        ]
+      },
+      "documented": [
+        "Apple MDM",
+        "Policies and extension attributes run scripts as root",
+        "Remote commands"
+      ],
+      "sources": [
+        "https://learn.jamf.com/r/en-US/jamf-pro-documentation-current/Components_Installed_on_Managed_Computers",
+        "Team ID from Jamf Protect docs: https://learn.jamf.com/r/en-US/jamf-protect-documentation/Making_Jamf_Protect_Non-Removable_System_Extension"
+      ]
+    },
+    {
+      "id": "kandji",
+      "name": "Kandji",
+      "category": "mdm",
+      "match": {
+        "bundle_prefixes": [
+          "io.kandji."
+        ],
+        "labels": [
+          "io.kandji."
+        ],
+        "mdm_hosts": [
+          "kandji.io",
+          "iru.com"
+        ],
+        "paths": [
+          "/usr/local/bin/kandji"
+        ]
+      },
+      "documented": [
+        "Apple MDM",
+        "Custom scripts run as root"
+      ],
+      "sources": [
+        "https://support.kandji.io/enterprise-networks"
+      ]
+    },
+    {
+      "id": "intune",
+      "name": "Microsoft Intune",
+      "category": "mdm",
+      "match": {
+        "bundle_prefixes": [
+          "com.microsoft.CompanyPortalMac",
+          "com.microsoft.intune"
+        ],
+        "labels": [
+          "com.microsoft.intune"
+        ],
+        "mdm_hosts": [
+          "manage.microsoft.com",
+          "dm.microsoft.com"
+        ],
+        "paths": [
+          "/Library/Intune/"
+        ]
+      },
+      "documented": [
+        "Apple MDM",
+        "Shell scripts run as root",
+        "Device compliance for sign-in"
+      ],
+      "sources": [
+        "https://learn.microsoft.com/en-us/intune/app-management/deployment/management-agent-macos",
+        "https://learn.microsoft.com/en-us/intune/fundamentals/endpoints"
+      ]
+    },
+    {
+      "id": "workspaceone",
+      "name": "Workspace ONE UEM",
+      "category": "mdm",
+      "match": {
+        "bundle_prefixes": [
+          "com.airwatch.",
+          "com.vmware.hub",
+          "com.omnissa.",
+          "com.ws1.hub.",
+          "com.airwatch.mac."
+        ],
+        "labels": [
+          "com.airwatch.",
+          "com.omnissa."
+        ],
+        "mdm_hosts": [
+          "awmdm.com"
+        ],
+        "paths": [
+          "/usr/local/bin/hubcli",
+          "/Library/Application Support/AirWatch/"
+        ]
+      },
+      "documented": [
+        "Apple MDM",
+        "Scripts and sensors that collect device data"
+      ],
+      "sources": [
+        "https://techzone.omnissa.com/troubleshooting-macos-management-workspace-one-operational-tutorial"
+      ]
+    },
+    {
+      "id": "workspaceone_deem",
+      "name": "Workspace ONE DEEM",
+      "category": "experience",
+      "match": {
+        "team_ids": [
+          "S2ZMFGQM93"
+        ],
+        "paths": [
+          "/usr/local/bin/ws1",
+          "/usr/local/bin/deemd"
+        ],
+        "bundle_prefixes": [
+          "com.ws1.deem"
+        ],
+        "labels": [
+          "com.ws1.deem",
+          "com.ws1.ws1etlm",
+          "com.ws1.MacUIEvents"
+        ]
+      },
+      "documented": [
+        "Digital employee experience monitoring: app, device, and network performance"
+      ],
+      "sources": [
+        "Team ID from a code signature on a Mac"
+      ]
+    },
+    {
+      "id": "mosyle",
+      "name": "Mosyle",
+      "category": "mdm",
+      "match": {
+        "bundle_prefixes": [
+          "com.mosyle."
+        ],
+        "labels": [
+          "com.mosyle."
+        ],
+        "mdm_hosts": [
+          "mosyle.com"
+        ]
+      },
+      "documented": [
+        "Apple MDM"
+      ]
+    },
+    {
+      "id": "addigy",
+      "name": "Addigy",
+      "category": "mdm",
+      "match": {
+        "bundle_prefixes": [
+          "com.addigy."
+        ],
+        "labels": [
+          "com.addigy."
+        ],
+        "mdm_hosts": [
+          "addigy.com"
+        ],
+        "paths": [
+          "/Library/Addigy/"
+        ]
+      },
+      "documented": [
+        "Apple MDM",
+        "GoLive remote terminal",
+        "Custom Facts scripts"
+      ],
+      "sources": [
+        "https://docs.addigy.com/agent/agent.html"
+      ]
+    },
+    {
+      "id": "jumpcloud",
+      "name": "JumpCloud",
+      "category": "mdm",
+      "match": {
+        "bundle_prefixes": [
+          "com.jumpcloud."
+        ],
+        "labels": [
+          "com.jumpcloud."
+        ],
+        "mdm_hosts": [
+          "jumpcloud.com"
+        ],
+        "team_ids": [
+          "N985MXSH85",
+          "B89LNTUADM"
+        ],
+        "paths": [
+          "/opt/jc/"
+        ]
+      },
+      "documented": [
+        "Directory and MDM",
+        "Commands: scripts with results",
+        "Bundled osquery for device data"
+      ],
+      "sources": [
+        "https://jumpcloud.com/support/grant-full-disk-access-permissions-to-the-jumpcloud-agent-for-macos"
+      ],
+      "osquery_note": "JumpCloud ships its own osquery build as jcosqueryi."
+    },
+    {
+      "id": "simplemdm",
+      "name": "SimpleMDM",
+      "category": "mdm",
+      "match": {
+        "mdm_hosts": [
+          "simplemdm.com"
+        ]
+      },
+      "documented": [
+        "Apple MDM"
+      ]
+    },
+    {
+      "id": "okta",
+      "name": "Okta Verify",
+      "category": "identity",
+      "match": {
+        "team_ids": [
+          "B7F62B65BN"
+        ],
+        "bundle_prefixes": [
+          "com.okta."
+        ],
+        "labels": [
+          "com.okta."
+        ]
+      },
+      "documented": [
+        "Passwordless sign-in",
+        "Device assurance: checks settings such as OS version, disk encryption, and screen lock at sign-in"
+      ],
+      "sources": [
+        "Team ID from a code signature on a Mac",
+        "https://help.okta.com/oie/en-us/content/topics/oda/macos-pw-sync/configure-macos-psso-generic.htm"
+      ]
+    },
+    {
+      "id": "google_ev",
+      "name": "Google Endpoint Verification",
+      "category": "identity",
+      "match": {
+        "names": [
+          "Endpoint Verification"
+        ]
+      },
+      "documented": [
+        "Sends device details to Google to decide access"
+      ]
+    },
+    {
+      "id": "zscaler",
+      "name": "Zscaler",
+      "category": "network_security",
+      "match": {
+        "bundle_prefixes": [
+          "com.zscaler."
+        ],
+        "labels": [
+          "com.zscaler."
+        ],
+        "names": [
+          "Zscaler"
+        ],
+        "team_ids": [
+          "PCBCQZJ7S7"
+        ],
+        "paths": [
+          "/Applications/Zscaler/"
+        ]
+      },
+      "documented": [
+        "Routes web traffic through a cloud proxy that can inspect it"
+      ],
+      "sources": [
+        "https://help.zscaler.com/zscaler-client-connector/deploying-zscaler-client-connector-jamf-pro-macos"
+      ]
+    },
+    {
+      "id": "netskope",
+      "name": "Netskope",
+      "category": "network_security",
+      "match": {
+        "bundle_prefixes": [
+          "com.netskope."
+        ],
+        "labels": [
+          "com.netskope."
+        ],
+        "names": [
+          "Netskope"
+        ],
+        "team_ids": [
+          "24W52P9M7W"
+        ]
+      },
+      "documented": [
+        "Routes web traffic through a cloud proxy that can inspect it"
+      ],
+      "sources": [
+        "https://docs.netskope.com/en/deploy-client-on-macos-using-jamf-pro"
+      ]
+    },
+    {
+      "id": "cisco",
+      "name": "Cisco Secure Client",
+      "category": "network_security",
+      "match": {
+        "bundle_prefixes": [
+          "com.cisco.anyconnect",
+          "com.cisco.secureclient",
+          "com.opendns."
+        ],
+        "labels": [
+          "com.cisco.anyconnect",
+          "com.cisco.secureclient",
+          "com.opendns."
+        ],
+        "team_ids": [
+          "DE8Y96K9QP"
+        ],
+        "paths": [
+          "/opt/cisco/secureclient/"
+        ]
+      },
+      "documented": [
+        "VPN",
+        "Umbrella DNS filtering"
+      ],
+      "sources": [
+        "https://www.cisco.com/c/en/us/support/docs/security/umbrella/225199-deploy-csc-to-macos-using-jamf-with.html"
+      ]
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare WARP",
+      "category": "network_security",
+      "match": {
+        "bundle_prefixes": [
+          "com.cloudflare."
+        ],
+        "labels": [
+          "com.cloudflare."
+        ],
+        "paths": [
+          "/Applications/Cloudflare WARP.app"
+        ]
+      },
+      "documented": [
+        "Zero trust access",
+        "DNS and web filtering"
+      ],
+      "sources": [
+        "https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/firewall/"
+      ]
+    },
+    {
+      "id": "code42",
+      "name": "Code42 Incydr",
+      "category": "dlp",
+      "match": {
+        "bundle_prefixes": [
+          "com.code42."
+        ],
+        "labels": [
+          "com.code42."
+        ],
+        "team_ids": [
+          "9YV9435DHD"
+        ],
+        "paths": [
+          "/Applications/Code42-AAT.app"
+        ]
+      },
+      "documented": [
+        "Watches files moved to USB, cloud, and browsers"
+      ],
+      "sources": [
+        "https://mimecastsupport.zendesk.com/hc/en-us/articles/42666055166227"
+      ]
+    },
+    {
+      "id": "teramind",
+      "name": "Teramind",
+      "category": "activity_monitoring",
+      "match": {
+        "names": [
+          "Teramind"
+        ]
+      },
+      "documented": [
+        "Screenshots, app and website tracking, and keystroke logging"
+      ]
+    },
+    {
+      "id": "activtrak",
+      "name": "ActivTrak",
+      "category": "activity_monitoring",
+      "match": {
+        "names": [
+          "ActivTrak"
+        ]
+      },
+      "documented": [
+        "App and website tracking and screenshots"
+      ]
+    },
+    {
+      "id": "hubstaff",
+      "name": "Hubstaff",
+      "category": "activity_monitoring",
+      "match": {
+        "bundle_prefixes": [
+          "com.netsoft.Hubstaff"
+        ],
+        "names": [
+          "Hubstaff"
+        ]
+      },
+      "documented": [
+        "Time tracking, activity levels, and screenshots"
+      ]
+    },
+    {
+      "id": "timedoctor",
+      "name": "Time Doctor",
+      "category": "activity_monitoring",
+      "match": {
+        "names": [
+          "Time Doctor"
+        ]
+      },
+      "documented": [
+        "Time tracking, app and website use, and screenshots"
+      ]
+    },
+    {
+      "id": "absolute",
+      "name": "Absolute",
+      "category": "asset_tracking",
+      "match": {
+        "bundle_prefixes": [
+          "com.absolute."
+        ],
+        "labels": [
+          "com.absolute."
+        ]
+      },
+      "documented": [
+        "Device location and persistence"
+      ]
+    },
+    {
+      "id": "datadog",
+      "name": "Datadog Agent",
+      "category": "experience",
+      "match": {
+        "bundle_prefixes": [
+          "com.datadoghq."
+        ],
+        "labels": [
+          "com.datadoghq."
+        ]
+      },
+      "documented": [
+        "System metrics and log collection"
+      ]
+    }
   ]
 }

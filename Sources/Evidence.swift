@@ -184,9 +184,10 @@ func enrollmentStatus() -> [String: Any] {
 func osqueryInstances(_ procs: [Proc]) -> [[String: Any]] {
     let byPid = Dictionary(procs.map { ($0.pid, $0) }, uniquingKeysWith: { a, _ in a })
     var out: [[String: Any]] = []
-    for p in procs where (p.path as NSString).lastPathComponent == "osqueryd" && p.args.count > 1 {
-        // The watcher process carries the flags; its worker child has none.
-        if let parent = byPid[p.ppid], (parent.path as NSString).lastPathComponent == "osqueryd" { continue }
+    // Tools rename osqueryd (JumpCloud ships jcosqueryi), so match any osquery binary started with flags.
+    for p in procs where (p.path as NSString).lastPathComponent.lowercased().contains("osquery") && p.args.dropFirst().contains(where: { $0.hasPrefix("--") }) {
+        // The watcher process carries the flags; its worker child is the same binary.
+        if let parent = byPid[p.ppid], parent.path == p.path { continue }
         var flags: [String: String] = [:]
         func absorb(_ list: [String]) {
             var i = 0

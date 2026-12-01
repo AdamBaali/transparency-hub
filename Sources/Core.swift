@@ -56,7 +56,7 @@ func runLocalSQL(_ sql: String, binary: String, socket: String, timeout: TimeInt
 func instanceName(_ o: [String: Any], catalog: Catalog) -> String {
     let ms = o["manager_signer"] as? [String: Any] ?? [:]
     let team = str(ms["team_id"])
-    if let t = catalog.match(team: team, bundle: str(ms["identifier"])) { return str(t["name"]) }
+    if let t = catalog.match(team: team, bundle: str(ms["identifier"]), path: str(o["manager_path"])) { return str(t["name"]) }
     if !str(ms["org"]).isEmpty { return str(ms["org"]) }
     return "osquery"
 }
@@ -69,18 +69,15 @@ func statusLogFiles(_ dir: String) -> [String] {
     return Array(files.filter { $0.range(of: "^osqueryd\\.(INFO|WARNING|ERROR)\\.\\d{8}-", options: .regularExpression) != nil }.sorted().suffix(30))
 }
 
-/// Names the common query naming patterns. Unknown names are shown as they are.
-func classifyOnDemand(_ name: String) -> (kind: String, label: String) {
-    let patterns: [(String, String)] = [
-        ("^fleet_detail_query_(.+)$", "Built-in Fleet detail query"),
-        ("^fleet_policy_query_(\\d+)$", "Fleet policy"),
-        ("^fleet_label_query_(\\d+)$", "Fleet label"),
-        ("^fleet_distributed_query_(\\d+)$", "Live query run by an admin"),
-    ]
-    for (re, kind) in patterns {
-        if let r = name.range(of: re, options: .regularExpression) {
-            let tail = name[r].replacingOccurrences(of: "^fleet_[a-z]+_query_", with: "", options: .regularExpression)
-            return (kind, kind.hasPrefix("Built-in") ? tail.replacingOccurrences(of: "_", with: " ") : "#\(tail)")
+/// Names on-demand queries with the patterns tools document in the catalog. Unknown names stay as they are.
+func classifyOnDemand(_ name: String, catalog: Catalog) -> (kind: String, label: String) {
+    for t in catalog.tools {
+        for p in (t["query_names"] as? [[String: String]]) ?? [] {
+            guard let re = p["pattern"], let kind = p["kind"],
+                  let rx = try? NSRegularExpression(pattern: re),
+                  let m = rx.firstMatch(in: name, range: NSRange(location: 0, length: (name as NSString).length)) else { continue }
+            let tail = m.numberOfRanges > 1 ? (name as NSString).substring(with: m.range(at: 1)) : name
+            return (kind, Int(tail) != nil ? "#\(tail)" : tail.replacingOccurrences(of: "_", with: " "))
         }
     }
     return ("On-demand query", name)
@@ -88,7 +85,7 @@ func classifyOnDemand(_ name: String) -> (kind: String, label: String) {
 
 /// On-demand queries that osquery mentions in its status logs. osquery logs a query's name
 /// when it fails, and every query when the distributed_loginfo flag is on.
-func onDemandQueries(in dir: URL) -> [[String: Any]] {
+func onDemandQueries(in dir: URL, catalog: Catalog) -> [[String: Any]] {
     let lineRe = try! NSRegularExpression(pattern: "^([IWE])(\\d{2})(\\d{2}) (\\d{2}:\\d{2}:\\d{2})\\.\\d+ .*?\\] (Error executing|Executing)? ?distributed query:? ([A-Za-z0-9_.-]+):? ?(.*)$")
     var byName: [String: [String: Any]] = [:]
     let fmt = DateFormatter(); fmt.dateFormat = "yyyyMMdd HH:mm:ss"; fmt.timeZone = .current
@@ -103,7 +100,7 @@ func onDemandQueries(in dir: URL) -> [[String: Any]] {
             let rest = m.range(at: 7).location == NSNotFound ? "" : ns.substring(with: m.range(at: 7))
             let isError = ns.substring(with: m.range(at: 1)) == "E" || (m.range(at: 5).location != NSNotFound && ns.substring(with: m.range(at: 5)) == "Error executing")
             let t = fmt.date(from: "\(year)\(ns.substring(with: m.range(at: 2)))\(ns.substring(with: m.range(at: 3))) \(ns.substring(with: m.range(at: 4)))").map { Int($0.timeIntervalSince1970) } ?? 0
-            var item = byName[name] ?? { let c = classifyOnDemand(name); return ["name": name, "kind": c.kind, "label": c.label, "seen": 0, "errors": 0, "first_seen": t, "last_seen": t] }()
+            var item = byName[name] ?? { let c = classifyOnDemand(name, catalog: catalog); return ["name": name, "kind": c.kind, "label": c.label, "seen": 0, "errors": 0, "first_seen": t, "last_seen": t] }()
             item["seen"] = (item["seen"] as! Int) + 1
             item["first_seen"] = min(item["first_seen"] as! Int, t); item["last_seen"] = max(item["last_seen"] as! Int, t)
             if isError { item["errors"] = (item["errors"] as! Int) + 1; item["last_error"] = rest }
@@ -149,7 +146,6 @@ func collectOnce(out: URL, owner: String?) {
         }
     }
     try? String(Int(Date().timeIntervalSince1970)).write(to: out.appendingPathComponent("collected_at"), atomically: true, encoding: .utf8)
-    fleetCollect(out: out)
 }
 
 /// Hands the copied files to the signed-in user and keeps them private to that user.
@@ -196,7 +192,7 @@ func parseName(_ name: String, packs: [String] = []) -> (scope: String, title: S
             return ("Pack " + p, String(name.dropFirst(prefix.count)))
         }
     }
-    // Fleet writes pack/<Global|team-N>/<name>. Plain osquery packs write pack/<pack>/<name> or pack_<pack>_<name>.
+    // Some servers name packs Global or team-<N>. Plain osquery packs write pack/<pack>/<name> or pack_<pack>_<name>.
     let re = try! NSRegularExpression(pattern: "^pack[/_](Global|team-(\\d+))[/_](.*)$", options: [.dotMatchesLineSeparators])
     let ns = name as NSString
     if let m = re.firstMatch(in: name, range: NSRange(location: 0, length: ns.length)) {
@@ -363,8 +359,16 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
                         m["schedule_readable"] = inst.schedule != nil
                         // Only osquery's filesystem logger keeps results on the Mac.
                         m["results_on_disk"] = str(m["logger_plugin"]).split(separator: ",").contains("filesystem")
-                        m["config"] = str(m["server"]).isEmpty ? (flags["config_path"] ?? "osquery's default config path") : str(m["server"])
-                        m["on_demand"] = onDemandQueries(in: inst.dir)
+                        let plugin = str(m["config_plugin"])
+                        m["config"] = !str(m["server"]).isEmpty ? str(m["server"])
+                            : plugin == "filesystem" ? (flags["config_path"] ?? "/var/osquery/osquery.conf")
+                            : "\(plugin) plugin, served by \(m["name"]!)"
+                        m["on_demand"] = onDemandQueries(in: inst.dir, catalog: catalog)
+                        // What the catalog says about how this tool runs osquery, if anything.
+                        let ms = inst.meta["manager_signer"] as? [String: Any] ?? [:], os = inst.meta["signer"] as? [String: Any] ?? [:]
+                        let tool = catalog.match(team: str(ms["team_id"]), bundle: str(ms["identifier"]), path: str(inst.meta["manager_path"]))
+                            ?? catalog.match(team: str(os["team_id"]), path: str(inst.meta["binary"]))
+                        m["note"] = str(tool?["osquery_note"])
                         // osquery leaves distributed queries off unless told otherwise.
                         m["on_demand_enabled"] = flags["disable_distributed"] == "false"
                         m["on_demand_logging"] = flags["distributed_loginfo"] == "true"
@@ -554,20 +558,12 @@ func summarize(_ snap: Snapshot, knowledge: Knowledge) -> [String: Any] {
 func uiPayload(knowledge: Knowledge, mode: String) -> [String: Any] {
     let catalog = Catalog.load()
     let snap = loadSnapshot(knowledge: knowledge, catalog: catalog)
-    let fleet = fleetPresent()
-    let device = fleet ? loadDevice() : nil, checks = fleet ? loadChecks() : nil
     return [
         "agents": buildAgents(loadEvidence(), catalog: catalog),
         "categories": catalog.categories,
         "instances": snap.instances,
-        "fleet": fleet,
         "summary": summarize(snap, knowledge: knowledge),
         "reports": snap.reports,
-        "policies": device == nil ? [] : assemblePolicies(device: device, knowledge: knowledge),
-        "hidden_policies": hiddenPolicyCount(device) as Any,
-        "labels": device == nil ? [] : assembleLabels(device: device, knowledge: knowledge, checks: checks),
-        "device": deviceRecord(device) as Any,
-        "checks_ran_at": checks?["ran_at"] as Any,
         "levels": knowledge.levels,
         "themes": knowledge.themes,
         "ai_available": findClaude() != nil,
