@@ -1,0 +1,650 @@
+{
+  "version": 1,
+  "themes": {
+    "security": {
+      "label": "Security",
+      "blurb": "Checks that protect the Mac and company data."
+    },
+    "apps": {
+      "label": "Apps and processes",
+      "blurb": "Which software is installed or running, and whether it works well."
+    },
+    "browser": {
+      "label": "Browser add-ons",
+      "blurb": "Extensions installed in web browsers."
+    },
+    "network": {
+      "label": "Network",
+      "blurb": "How the Mac connects: Wi-Fi, VPN, ports, and routes."
+    },
+    "hardware": {
+      "label": "Hardware and power",
+      "blurb": "Battery, memory, sleep, and device details."
+    },
+    "system": {
+      "label": "System and updates",
+      "blurb": "macOS version, updates, and management status."
+    },
+    "accounts": {
+      "label": "User accounts",
+      "blurb": "Who can sign in to the Mac and who is an admin."
+    },
+    "ai": {
+      "label": "AI tools",
+      "blurb": "Which AI apps and coding agents are present or used."
+    },
+    "other": {
+      "label": "Other",
+      "blurb": "Reports the guide has no theme for."
+    }
+  },
+  "levels": {
+    "low": "Device settings and system facts. Nothing about what you do.",
+    "medium": "Shows which apps, add-ons, or accounts you have, or rough usage patterns. No content.",
+    "high": "Can show activity over time, such as commands you ran or files you touched."
+  },
+  "tables": {
+    "ai_agent_sessions": {
+      "theme": "ai",
+      "level": "medium",
+      "reads": "AI coding agent sessions found in home folders: agent, model, signed-in account, and counts of prompts, tool calls, and tokens",
+      "purpose": "See which AI tools and models are in use, on which accounts, and at what cost",
+      "cannot_see": "your prompts, the answers, or the code. The table can return project and repository names, but only if a report selects them"
+    },
+    "ai_tools": {
+      "theme": "ai",
+      "level": "medium",
+      "reads": "AI tools on the Mac: MCP servers, AI command line tools, AI desktop apps, IDE plugins, browser extensions, agent instruction files, and live AI network connections",
+      "purpose": "Know which AI tools are in use so the company can approve or support them",
+      "cannot_see": "what you ask these tools or what they answer"
+    },
+    "alf": {
+      "theme": "security",
+      "level": "low",
+      "reads": "whether the macOS firewall is on and how it is set",
+      "purpose": "Confirm the firewall protects the Mac on untrusted networks",
+      "cannot_see": "any network traffic"
+    },
+    "alf_exceptions": {
+      "theme": "security",
+      "level": "low",
+      "reads": "apps allowed through the macOS firewall",
+      "purpose": "Spot apps that accept connections from the network",
+      "cannot_see": "any network traffic"
+    },
+    "app_schemes": {
+      "theme": "apps",
+      "level": "low",
+      "reads": "which app opens each kind of link, such as mailto or https",
+      "purpose": "Find the default browser or mail app for support",
+      "cannot_see": "the links you open"
+    },
+    "apps": {
+      "theme": "apps",
+      "level": "medium",
+      "reads": "installed apps with their names, versions, and paths",
+      "purpose": "Keep an inventory, find outdated or vulnerable versions, and plan licenses",
+      "cannot_see": "what you do inside any app or the files you open with it"
+    },
+    "authorized_keys": {
+      "theme": "security",
+      "level": "low",
+      "reads": "SSH public keys allowed to sign in to user accounts",
+      "purpose": "Find unexpected remote access",
+      "cannot_see": "private keys or SSH sessions"
+    },
+    "battery": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "battery health, charge, and cycle count",
+      "purpose": "Find batteries that need service before they fail",
+      "cannot_see": "where or when you use the Mac"
+    },
+    "block_devices": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "disks and partitions attached to the Mac",
+      "purpose": "Inventory storage and check encryption",
+      "cannot_see": "files on the disks"
+    },
+    "certificates": {
+      "theme": "security",
+      "level": "low",
+      "reads": "certificates in the Mac's keychains: names, issuers, and expiry dates",
+      "purpose": "Find expiring or untrusted certificates",
+      "cannot_see": "passwords or private keys"
+    },
+    "chrome_extensions": {
+      "theme": "browser",
+      "level": "medium",
+      "reads": "extensions installed in Chrome and other Chromium browsers, with their permissions",
+      "purpose": "Find risky extensions that can read web pages or steal sessions",
+      "cannot_see": "your browsing history, open tabs, or what you type on websites"
+    },
+    "cpu_info": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "processor model, cores, and clock speed",
+      "purpose": "Spot Macs that are too slow for their work",
+      "cannot_see": "which work keeps the processor busy"
+    },
+    "crashes": {
+      "theme": "apps",
+      "level": "medium",
+      "reads": "app crash reports: which app crashed, when, and where in the code",
+      "purpose": "Find apps that crash often and fix them",
+      "cannot_see": "documents or data open in the app"
+    },
+    "disk_encryption": {
+      "theme": "security",
+      "level": "low",
+      "reads": "whether each disk is encrypted",
+      "purpose": "Confirm data is safe if the Mac is lost or stolen",
+      "cannot_see": "files on the disk or the recovery key"
+    },
+    "dns_resolvers": {
+      "theme": "network",
+      "level": "low",
+      "reads": "which DNS servers the Mac uses",
+      "purpose": "Troubleshoot network problems and detect DNS hijacking",
+      "cannot_see": "the websites you look up"
+    },
+    "es_process_events": {
+      "theme": "security",
+      "level": "high",
+      "reads": "every program started on the Mac as it happens, with its command line, working folder, and environment",
+      "purpose": "Detect malware and investigate security incidents",
+      "cannot_see": "what is inside files or on screen"
+    },
+    "etc_hosts": {
+      "theme": "network",
+      "level": "low",
+      "reads": "entries in the hosts file",
+      "purpose": "Detect redirects that malware or old setups add",
+      "cannot_see": "the websites you visit"
+    },
+    "file": {
+      "theme": "system",
+      "level": "low",
+      "reads": "details of specific files, such as size and dates",
+      "purpose": "Check that a known file exists or changed",
+      "cannot_see": "what is inside the files"
+    },
+    "file_events": {
+      "theme": "security",
+      "level": "high",
+      "reads": "changes to files in watched folders, as they happen",
+      "purpose": "Detect tampering with sensitive files",
+      "cannot_see": "what is inside the files"
+    },
+    "filevault_status": {
+      "theme": "security",
+      "level": "low",
+      "reads": "whether FileVault disk encryption is on",
+      "purpose": "Confirm data is safe if the Mac is lost or stolen",
+      "cannot_see": "files on the disk or the recovery key"
+    },
+    "firefox_addons": {
+      "theme": "browser",
+      "level": "medium",
+      "reads": "add-ons installed in Firefox",
+      "purpose": "Find risky add-ons",
+      "cannot_see": "your browsing history, open tabs, or what you type on websites"
+    },
+    "gatekeeper": {
+      "theme": "security",
+      "level": "low",
+      "reads": "whether Gatekeeper blocks unsigned apps",
+      "purpose": "Confirm the Mac only runs trusted software",
+      "cannot_see": "which apps you open"
+    },
+    "groups": {
+      "theme": "accounts",
+      "level": "low",
+      "reads": "local user groups",
+      "purpose": "Find who has admin rights",
+      "cannot_see": "passwords"
+    },
+    "homebrew_packages": {
+      "theme": "apps",
+      "level": "low",
+      "reads": "apps and command line tools installed with Homebrew",
+      "purpose": "Find outdated or vulnerable developer tools",
+      "cannot_see": "how you use them"
+    },
+    "interface_addresses": {
+      "theme": "network",
+      "level": "low",
+      "reads": "the Mac's network addresses",
+      "purpose": "Troubleshoot connections and identify the device on the network",
+      "cannot_see": "any traffic"
+    },
+    "interface_details": {
+      "theme": "network",
+      "level": "low",
+      "reads": "network adapters and their status, including VPN tunnels",
+      "purpose": "Check whether VPN is on and network adapters work",
+      "cannot_see": "any traffic or websites"
+    },
+    "ioreg": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "hardware details from the macOS device registry",
+      "purpose": "Measure hardware state such as power use",
+      "cannot_see": "your files or activity"
+    },
+    "kernel_extensions": {
+      "theme": "security",
+      "level": "low",
+      "reads": "low-level drivers loaded into macOS",
+      "purpose": "Find outdated or malicious drivers",
+      "cannot_see": "your files or activity"
+    },
+    "keychain_items": {
+      "theme": "security",
+      "level": "medium",
+      "reads": "labels, account names, and types of keychain entries",
+      "purpose": "Find old or risky saved credentials",
+      "cannot_see": "the passwords themselves"
+    },
+    "last": {
+      "theme": "accounts",
+      "level": "medium",
+      "reads": "the history of sign-ins and sign-outs",
+      "purpose": "Investigate unexpected access",
+      "cannot_see": "what you did while signed in"
+    },
+    "launchd": {
+      "theme": "security",
+      "level": "low",
+      "reads": "background services set to start automatically",
+      "purpose": "Find software that persists without your knowledge, a common malware trick",
+      "cannot_see": "what those services do"
+    },
+    "listening_ports": {
+      "theme": "network",
+      "level": "low",
+      "reads": "network ports open and waiting for connections",
+      "purpose": "Find unexpected services that expose the Mac to the network",
+      "cannot_see": "any traffic or data sent over these ports"
+    },
+    "location_services": {
+      "theme": "security",
+      "level": "low",
+      "reads": "whether Location Services is on",
+      "purpose": "Check a privacy setting",
+      "cannot_see": "where the Mac is"
+    },
+    "logged_in_users": {
+      "theme": "accounts",
+      "level": "medium",
+      "reads": "who is signed in right now",
+      "purpose": "Match a Mac to its user for support",
+      "cannot_see": "what they are doing"
+    },
+    "managed_policies": {
+      "theme": "system",
+      "level": "low",
+      "reads": "settings your organization pushes with configuration profiles",
+      "purpose": "Confirm company settings are applied",
+      "cannot_see": "your files or activity"
+    },
+    "mdls": {
+      "theme": "apps",
+      "level": "low",
+      "reads": "file metadata such as app architecture",
+      "purpose": "Find apps that will stop working after an update",
+      "cannot_see": "what is inside the files"
+    },
+    "mdm": {
+      "theme": "system",
+      "level": "low",
+      "reads": "device management enrollment status",
+      "purpose": "Confirm the Mac is managed and can receive settings",
+      "cannot_see": "your files or activity"
+    },
+    "mounts": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "mounted disks and network shares",
+      "purpose": "Inventory storage and find unencrypted drives",
+      "cannot_see": "files on them"
+    },
+    "orbit_info": {
+      "theme": "system",
+      "level": "low",
+      "reads": "the fleetd agent's version and status",
+      "purpose": "Keep the management agent healthy",
+      "cannot_see": "your files or activity"
+    },
+    "os_version": {
+      "theme": "system",
+      "level": "low",
+      "reads": "the macOS version",
+      "purpose": "Find Macs that need security updates",
+      "cannot_see": "your files or activity"
+    },
+    "osquery_info": {
+      "theme": "system",
+      "level": "low",
+      "reads": "the osquery agent's version and status",
+      "purpose": "Keep the management agent healthy",
+      "cannot_see": "your files or activity"
+    },
+    "plist": {
+      "theme": "system",
+      "level": "low",
+      "reads": "specific settings stored in macOS preference files",
+      "purpose": "Check one setting, such as a feature being on or an update waiting",
+      "cannot_see": "any other settings or files"
+    },
+    "pmset": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "power and sleep settings",
+      "purpose": "Save energy and check sleep works",
+      "cannot_see": "when you use the Mac"
+    },
+    "power_sensors": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "current power use from hardware sensors",
+      "purpose": "Measure energy use",
+      "cannot_see": "which apps you use"
+    },
+    "preferences": {
+      "theme": "system",
+      "level": "low",
+      "reads": "specific macOS preference values",
+      "purpose": "Check one setting",
+      "cannot_see": "any other settings or files"
+    },
+    "process_events": {
+      "theme": "security",
+      "level": "high",
+      "reads": "every program started on the Mac as it happens, with its command line and working folder",
+      "purpose": "Detect malware and investigate security incidents",
+      "cannot_see": "what is inside files or on screen"
+    },
+    "process_open_sockets": {
+      "theme": "network",
+      "level": "medium",
+      "reads": "network connections each program has open, with remote addresses",
+      "purpose": "Detect programs talking to suspicious servers",
+      "cannot_see": "the content of the connections"
+    },
+    "processes": {
+      "theme": "apps",
+      "level": "medium",
+      "reads": "programs running at that moment, with their memory and processor use",
+      "purpose": "Find apps that slow the Mac or should not run",
+      "cannot_see": "what is inside any app, your documents, or your screen"
+    },
+    "routes": {
+      "theme": "network",
+      "level": "low",
+      "reads": "the network routes the Mac uses",
+      "purpose": "Check whether traffic goes through the VPN",
+      "cannot_see": "any traffic or websites"
+    },
+    "running_apps": {
+      "theme": "apps",
+      "level": "medium",
+      "reads": "apps open at that moment and which one is in front",
+      "purpose": "Find apps that slow the Mac and see which tools are in use",
+      "cannot_see": "what you do inside the apps"
+    },
+    "safari_extensions": {
+      "theme": "browser",
+      "level": "medium",
+      "reads": "extensions installed in Safari",
+      "purpose": "Find risky extensions",
+      "cannot_see": "your browsing history, open tabs, or what you type on websites"
+    },
+    "screenlock": {
+      "theme": "security",
+      "level": "low",
+      "reads": "whether the screen locks and asks for a password",
+      "purpose": "Confirm an unattended Mac is protected",
+      "cannot_see": "your screen. On macOS it returns nothing when osquery runs as root, which is how fleetd runs it"
+    },
+    "sharing_preferences": {
+      "theme": "security",
+      "level": "low",
+      "reads": "which sharing features are on, such as screen or file sharing",
+      "purpose": "Find features that expose the Mac to others",
+      "cannot_see": "what is shared"
+    },
+    "shell_history": {
+      "theme": "security",
+      "level": "high",
+      "reads": "commands typed in the Terminal",
+      "purpose": "Investigate security incidents",
+      "cannot_see": "the output of those commands"
+    },
+    "sip_config": {
+      "theme": "security",
+      "level": "low",
+      "reads": "whether System Integrity Protection is on",
+      "purpose": "Confirm macOS core protection is intact",
+      "cannot_see": "your files or activity"
+    },
+    "socket_events": {
+      "theme": "security",
+      "level": "high",
+      "reads": "network connections as programs open them",
+      "purpose": "Detect malware calling out",
+      "cannot_see": "the content of the connections"
+    },
+    "software_update": {
+      "theme": "system",
+      "level": "low",
+      "reads": "macOS updates available from Apple Software Update",
+      "purpose": "Find Macs that need security updates",
+      "cannot_see": "your files or activity"
+    },
+    "ssh_configs": {
+      "theme": "security",
+      "level": "low",
+      "reads": "SSH client settings",
+      "purpose": "Find risky remote access settings",
+      "cannot_see": "SSH sessions"
+    },
+    "startup_items": {
+      "theme": "security",
+      "level": "low",
+      "reads": "items that start when you sign in",
+      "purpose": "Find software that persists without your knowledge",
+      "cannot_see": "what those items do"
+    },
+    "sudoers": {
+      "theme": "accounts",
+      "level": "low",
+      "reads": "rules for who can run commands as administrator",
+      "purpose": "Find unexpected admin rights",
+      "cannot_see": "commands you ran"
+    },
+    "system_extensions": {
+      "theme": "security",
+      "level": "low",
+      "reads": "system extensions such as security and VPN tools",
+      "purpose": "Confirm required security tools are running",
+      "cannot_see": "your files or activity"
+    },
+    "system_info": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "the Mac's model, serial number, processor, and memory",
+      "purpose": "Keep a hardware inventory and plan replacements",
+      "cannot_see": "your files or activity"
+    },
+    "temperature_sensors": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "hardware temperatures",
+      "purpose": "Find overheating Macs",
+      "cannot_see": "your files or activity"
+    },
+    "unified_log": {
+      "theme": "security",
+      "level": "high",
+      "reads": "entries from the macOS system log",
+      "purpose": "Troubleshoot problems and investigate incidents",
+      "cannot_see": "the contents of your files or messages, unless an app wrote them to the log"
+    },
+    "uptime": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "how long since the Mac restarted",
+      "purpose": "Find Macs that need a restart to finish updates",
+      "cannot_see": "when you use the Mac"
+    },
+    "usb_devices": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "USB devices plugged into the Mac",
+      "purpose": "Inventory hardware and detect unapproved storage",
+      "cannot_see": "files on those devices"
+    },
+    "user_groups": {
+      "theme": "accounts",
+      "level": "low",
+      "reads": "which users belong to which groups",
+      "purpose": "Find who has admin rights",
+      "cannot_see": "passwords"
+    },
+    "user_ssh_keys": {
+      "theme": "security",
+      "level": "low",
+      "reads": "SSH private key files in user folders, their type, and whether they are encrypted",
+      "purpose": "Find unprotected keys",
+      "cannot_see": "the key contents"
+    },
+    "users": {
+      "theme": "accounts",
+      "level": "low",
+      "reads": "local user accounts: names and home folders",
+      "purpose": "Know who can sign in and look up per-user settings",
+      "cannot_see": "passwords or files"
+    },
+    "virtual_memory_info": {
+      "theme": "hardware",
+      "level": "low",
+      "reads": "memory use and pressure",
+      "purpose": "Find Macs that need more memory",
+      "cannot_see": "which work uses the memory"
+    },
+    "wifi_networks": {
+      "theme": "network",
+      "level": "medium",
+      "reads": "Wi-Fi networks the Mac has saved",
+      "purpose": "Troubleshoot connections and check for open networks",
+      "cannot_see": "Wi-Fi passwords or traffic"
+    },
+    "wifi_status": {
+      "theme": "network",
+      "level": "medium",
+      "reads": "the current Wi-Fi connection: network name, signal strength, channel, and speed",
+      "purpose": "Troubleshoot slow or dropping connections",
+      "cannot_see": "any traffic or websites"
+    },
+    "xprotect_entries": {
+      "theme": "security",
+      "level": "low",
+      "reads": "Apple's built-in malware signatures",
+      "purpose": "Confirm malware protection is current",
+      "cannot_see": "your files"
+    },
+    "xprotect_reports": {
+      "theme": "security",
+      "level": "low",
+      "reads": "malware matches recorded by Apple's XProtect, and what the user did about them",
+      "purpose": "Detect infections early",
+      "cannot_see": "your files"
+    }
+  },
+  "columns": [
+    {
+      "match": "^env$",
+      "level": "high",
+      "note": "environment variables, which can hold tokens or other secrets"
+    },
+    {
+      "match": "^(project_path|git_repository|git_branch|transcript_path|cwd)$",
+      "level": "medium",
+      "note": "project folders, repository names, or working folders"
+    },
+    {
+      "match": "^(cmdline|command|cmd)$",
+      "level": "medium",
+      "note": "command lines, which can include file names or web addresses"
+    },
+    {
+      "match": "^(username|user|uid|account|login|email|account_identifier)$",
+      "level": "medium",
+      "note": "user names or accounts"
+    },
+    {
+      "match": "(^|_)(url|urls|domain|host|hostname)$",
+      "level": "medium",
+      "note": "web addresses or host names"
+    },
+    {
+      "match": "^(ssid|bssid|network_name)$",
+      "level": "medium",
+      "note": "Wi-Fi network names, which can hint at where the Mac is"
+    },
+    {
+      "match": "^(path|process_path|directory|home|target_path)$",
+      "level": "low",
+      "note": "file paths"
+    },
+    {
+      "match": "^(serial|hardware_serial|uuid)$",
+      "level": "low",
+      "note": "device serial numbers"
+    },
+    {
+      "match": "^(address|remote_address|local_address|ip)$",
+      "level": "low",
+      "note": "network addresses"
+    }
+  ],
+  "title_hints": [
+    {
+      "match": "\\b(wi-?fi|network|dns|vpn|routes?|ports?|reachability|proxy|ipv6|http/?\\d?)\\b",
+      "theme": "network"
+    },
+    {
+      "match": "\\b(ai|claude|copilot|llm|apple intelligence)\\b",
+      "theme": "ai"
+    },
+    {
+      "match": "\\b(browsers?|extensions?|add-?ons?)\\b",
+      "theme": "browser"
+    },
+    {
+      "match": "\\b(battery|energy|sleep|power|hardware|device health|usb)\\b",
+      "theme": "hardware"
+    },
+    {
+      "match": "\\b(security|xprotect|firewall|filevault|gatekeeper|malware)\\b",
+      "theme": "security"
+    },
+    {
+      "match": "\\b(users?|accounts?|admins?)\\b",
+      "theme": "accounts"
+    },
+    {
+      "match": "\\b(updates?|os health|fleetd|apns|mdm|readiness|management)\\b",
+      "theme": "system"
+    },
+    {
+      "match": "\\b(apps?|applications?|process(es)?|crash(es)?|adoption)\\b",
+      "theme": "apps"
+    }
+  ],
+  "sources": {
+    "tables": "Checked against fleetdm/fleet schema/osquery_fleet_schema.json at commit ce5bebf (2026-12-01). Every table runs on macOS."
+  }
+}
