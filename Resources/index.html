@@ -180,7 +180,7 @@ $("#q").oninput = () => render();
 
 function filtered() {
   const q = $("#q").value.trim().toLowerCase();
-  return D.reports.filter(r => !q || (r.title + " " + r.explanation.sentence + " " + (r.published?.description || "") + " " + r.query).toLowerCase().includes(q));
+  return D.reports.filter(r => !q || (r.title + " " + r.explanation.sentence + " " + "" + " " + r.query).toLowerCase().includes(q));
 }
 function byTheme(list) {
   const order = D.summary.themes.map(t => t.theme);
@@ -189,10 +189,7 @@ function byTheme(list) {
   return Object.entries(groups).sort((a, b) => (order.indexOf(a[0]) + 99 * (order.indexOf(a[0]) < 0)) - (order.indexOf(b[0]) + 99 * (order.indexOf(b[0]) < 0)));
 }
 function verifiedBadge(r, long) {
-  const m = r.published?.sql_matches;
-  if (m === true) return `<span class="ok check" title="The SQL on this Mac is the SQL published in your organization's GitOps repository">${long ? "Matches the published definition" : "Verified"}</span>`;
-  if (m === false) return `<span class="warn">SQL differs from the published definition</span>`;
-  return long ? `<span class="faint">No published definition to compare</span>` : "";
+  return long ? `<span class="faint">Read from ${esc(r.instance || "osquery")}'s running osquery on this Mac</span>` : "";
 }
 
 function render() {
@@ -215,8 +212,8 @@ function render() {
 function renderSimple() {
   const s = D.summary, lv = s.levels, total = lv.low + lv.medium + lv.high || 1;
   const live = D.reports.filter(r => r.scheduled);
-  const verified = live.filter(r => r.published?.sql_matches === true).length;
-  const forwarded = live.filter(r => r.published?.automations_enabled).length;
+  const od = D.instances.flatMap(i => i.on_demand || []);
+  const liveQueries = od.filter(x => x.kind === "Live query run by an admin").length;
   const list = filtered().filter(r => r.scheduled);
   const old = D.reports.length - live.length;
   $("#root").innerHTML = `<div class="simple">
@@ -233,12 +230,13 @@ function renderSimple() {
           <span><span class="dot high"></span> <b>${lv.high}</b> high: activity over time</span></div>
       </div>
       <div class="facts">
-        <div><span>Match the published definitions</span><b class="${verified === live.length ? "ok" : ""}">${verified} of ${live.length}</b></div>
-        <div><span>Also sent to a log destination</span><b>${forwarded}</b></div>
+        <div><span>On-demand queries in osquery's logs</span><b>${od.length}</b></div>
+        <div><span>Live queries run by an admin</span><b>${liveQueries}</b></div>
         <div><span>Explanations</span><b>Written on this Mac, no AI</b></div>
         <div><span>Data refreshed</span><b>${ago(s.collected_at)}</b></div>
       </div>
     </div>
+    ${onDemandCard()}
     ${byTheme(list).map(([key, rs]) => {
       const t = s.themes.find(x => x.theme === key) || { label: rs[0].explanation.theme_label, blurb: "", runs_per_day: 0 };
       return `<section class="theme">
@@ -257,22 +255,22 @@ function renderSimple() {
 }
 
 function simpleRow(r) {
-  const e = r.explanation, open = OPEN === r.name, p = r.published;
+  const e = r.explanation, open = OPEN === r.name;
   return `<div class="row" data-n="${esc(r.name)}">
     <span class="dot ${e.level}" title="${LV[e.level]} personal data level"></span>
     <div><div class="t">${esc(r.title)}</div><div class="s">${esc(e.sentence)}</div></div>
     <div class="meta">${esc(r.interval)}<br>${verifiedBadge(r)}</div>
     ${open ? `<div class="expand">
-      ${p?.description ? `<div class="quote"><span class="faint">Your IT team's description:</span><br>${esc(p.description)}</div>` : ""}
+    
       <div class="grid2">
         <div><h3>Why your organization runs it</h3><ul class="plain">${e.purpose.map(x => `<li>${esc(x)}</li>`).join("") || "<li>Not in the guide.</li>"}</ul></div>
         <div><h3>What it cannot see</h3><ul class="plain">${e.cannot_see.map(x => `<li>${esc(x)}</li>`).join("") || "<li>Not in the guide.</li>"}</ul></div>
         <div><h3>Personal data level</h3><span class="pill lv-${e.level}">${LV[e.level]}</span> <span class="muted">${esc(e.level_meaning)}</span>
           ${e.data_notes.length ? `<p class="muted">Includes ${esc(e.data_notes.join("; "))}.</p>` : ""}</div>
         <div><h3>Schedule and result</h3><p class="muted" style="margin:0">Runs ${esc(r.interval)}. ${esc(e.found)} Last result ${ago(r.last_result_at)}.
-          ${p ? `<br>${p.automations_enabled ? "Results also go to your organization's log destination." : "Results stay in Fleet."}` : ""}</p></div>
+</p></div>
       </div>
-      <p>${verifiedBadge(r, true)}${p?.source ? ` · <a href="${esc(p.source)}">Published source</a>` : ""} · <button class="linkbtn" data-evidence="${esc(r.name)}">Show the evidence</button></p>
+      <p>${verifiedBadge(r, true)} · <button class="linkbtn" data-evidence="${esc(r.name)}">Show the evidence</button></p>
     </div>` : ""}
   </div>`;
 }
@@ -305,7 +303,7 @@ function detailOverview() {
 }
 
 function detailReport(r) {
-  const e = r.explanation, p = r.published, ai = AI[r.name];
+  const e = r.explanation, ai = AI[r.name];
   const chips = [r.scheduled ? `Runs ${r.interval}` : "No longer runs", r.executions ? `${r.executions} runs since fleetd started` : null,
     `${r.logged_runs} results on disk`, `Last result ${ago(r.last_result_at)}`,
     r.wall_time_ms && r.executions ? `${Math.round(r.wall_time_ms / r.executions)} ms per run` : null,
@@ -326,13 +324,7 @@ function detailReport(r) {
       <button class="btn ghost" id="aiBtn" ${ai?.pending ? "disabled" : ""}>${ai?.pending ? "Asking Claude…" : "Ask Claude for a longer answer"}</button>
       <span class="faint"> Uses your own Claude account. Sends this report's SQL and a sample of its result.</span></div>` : ""}
   </div>
-  <div class="card"><h2>Published definition</h2>
-    ${p ? `<p>${verifiedBadge(r, true)}. ${r.scheduled ? "The SQL running on this Mac was compared with the SQL in your organization's GitOps repository." : ""}</p>
-      <div class="chips"><span class="chip">${p.automations_enabled ? "Results also sent to a log destination" : "Results stay in Fleet"}</span>
-      ${p.discard_data ? `<span class="chip">Fleet does not keep results</span>` : ""}<span class="chip">Logging: ${esc(p.logging)}</span>
-      ${p.interval_matches === false ? `<span class="chip warn">Interval differs from published</span>` : ""}</div>
-      <p><a href="${esc(p.source)}">${esc(p.source)}</a></p>`
-      : `<p class="muted">This report is not in the published GitOps definitions this app knows about.</p>`}</div>
+  <div class="card"><h2>Where this comes from</h2><p class="muted">The SQL and schedule come from the running osquery's own schedule table. The result is the exact line osquery wrote to its log and sent to ${esc(r.instance || "its server")}. Nothing here comes from the vendor or your organization's description of it.</p></div>
   <div class="card"><h2>What it found on this Mac</h2><p class="muted">Latest result, ${when(r.last_result_at)}. ${plural(r.rows, "row")}.</p>${table(r.latest_rows)}
     ${r.added.length || r.removed.length ? `<h3>Changed since the run before</h3>
       ${r.added.length ? `<p class="ok">${plural(r.added.length, "row")} added</p>${table(r.added, 50)}` : ""}
@@ -459,57 +451,43 @@ function explainBlock(e) {
     <p class="muted"><span class="pill lv-${e.level}">${LV[e.level]}</span> ${esc(e.level_meaning)}${e.data_notes.length ? ` Includes ${esc(e.data_notes.join("; "))}.` : ""}</p>`;
 }
 
-/* ---------- Policies ---------- */
+/* ---------- On-demand queries (any osquery) ---------- */
+function onDemandCard() {
+  if (!D.instances.length) return "";
+  return D.instances.map(i => {
+    const od = i.on_demand || [];
+    return `<div class="card" style="margin-top:14px"><h2>On-demand queries: ${esc(i.name)}</h2>
+      <p class="muted">Besides scheduled reports, osquery runs queries on request, such as an admin's live query.
+      ${i.on_demand_enabled ? `This osquery checks for new requests every ${i.on_demand_interval} seconds.` : "On-demand queries are off for this osquery."}
+      ${i.on_demand_logging ? "It logs every on-demand query by name." : "It only logs the ones that fail, so this list is incomplete. The osquery setting <code>distributed_loginfo</code> would log all of them."}</p>
+      ${od.length ? table(od.slice(0, MODE === "simple" ? 8 : 200).map(x => ({ kind: x.kind, query: x.label, "last seen": ago(x.last_seen), "times seen": x.seen, failed: x.errors || "" })), 200) : `<p class="faint">None found in osquery's logs.</p>`}
+      ${MODE === "simple" && od.length > 8 ? `<p class="faint">Showing 8 of ${od.length}. Switch to Detailed for all.</p>` : ""}</div>`;
+  }).join("");
+}
+
+/* ---------- Policies (Fleet) ---------- */
 function renderPolicies() {
   if (!D.device) { $("#root").innerHTML = noDevice; return; }
-  const all = D.policies, list = all.filter(p => !q() || (p.name + p.description + p.query).toLowerCase().includes(q()));
-  const shown = all.filter(p => !p.hidden), hidden = all.filter(p => p.hidden);
-  const agree = shown.filter(p => p.consistent === true).length, disagree = all.filter(p => p.consistent === false).length;
-  const failing = all.filter(p => (p.fleet_response || p.local?.result) === "fail").length;
-  const hero = `<div class="card hero">
-    <div><div class="big">${plural(all.length, "policy", "policies")} check this Mac. ${shown.length} are shown in Fleet Desktop, ${hidden.length} are hidden.</div>
-      <p class="muted">A policy is a yes or no question, such as "Is the firewall on?". Fleet asks it about every hour. This app asks the same question on this Mac, using the SQL your organization published, so you can see whether the answers agree.</p>
-      <button class="btn ghost" id="checkBtn">Check again on this Mac</button> <span class="faint">Last checked ${ago(D.checks_ran_at)}</span></div>
+  const all = D.policies, list = all.filter(p => !q() || (p.name + p.description).toLowerCase().includes(q()));
+  const failing = all.filter(p => p.fleet_response === "fail").length, hidden = D.hidden_policies;
+  $("#root").innerHTML = `<div class="simple"><div class="card hero">
+    <div><div class="big">Fleet shows you ${plural(all.length, "policy", "policies")}${hidden ? ` and runs ${hidden} more it does not show` : ""}.</div>
+      <p class="muted">A policy is a yes or no question, such as "Is the firewall on?". Fleet shares each policy's name, description, and your result with this Mac, but not the SQL it runs, so the question itself is not visible here.</p></div>
     <div class="facts">
-      <div><span>Fleet's answer confirmed on this Mac</span><b class="${agree === shown.length ? "ok" : ""}">${agree} of ${shown.length}</b></div>
-      <div><span>Answers that disagree</span><b class="${disagree ? "warn" : ""}">${disagree}</b></div>
+      <div><span>Shown to you</span><b>${all.length}</b></div>
+      <div><span>Hidden from you, as Fleet reports</span><b class="${hidden ? "warn" : ""}">${hidden ?? "unknown"}</b></div>
       <div><span>Failing</span><b>${failing}</b></div>
-      <div><span>Hidden policies found in published GitOps</span><b>${hidden.length} of ${D.device.sections.find(s => s.title === "Issues Fleet tracks")?.items.find(i => i.label === "Hidden policies")?.value ?? "?"}</b></div>
-    </div></div>`;
-  const groups = [["Shown in Fleet Desktop", list.filter(p => !p.hidden), "You can also see these in Fleet Desktop's My device page."],
-    ["Hidden from Fleet Desktop", list.filter(p => p.hidden), "Fleet runs these but does not show them to you. They come from your organization's published GitOps."]];
-  if (MODE === "simple") {
-    $("#root").innerHTML = `<div class="simple">${hero}${groups.filter(g => g[1].length).map(([title, ps, blurb]) => `<section class="theme">
-      <div class="theme-head"><h2>${title}</h2><span class="muted">${blurb}</span></div>
-      <div class="card rows" style="padding:0">${ps.map(policyRow).join("")}</div></section>`).join("")}
-      <div class="foot">Policies come from Fleet's device API, the same source as Fleet Desktop. Fleet does not send policy SQL to the device API, so the SQL shown is the published SQL.</div></div>`;
-  } else {
-    detailShell(groups.map(([t, ps]) => [t, ps]), p => p.name, p => `<span class="dot ${p.local?.result || p.fleet_response || "unknown"}"></span><div><div class="t">${esc(p.name)}</div><div class="m">${p.hidden ? "hidden" : "shown"} · ${esc(p.fleet_response || p.local?.result || "not checked")}</div></div>`, policyDetail,
-      () => `<div class="card"><h2>Policies</h2><p class="muted">Pick a policy to see its SQL, where the SQL came from, Fleet's answer, and this Mac's answer.</p></div>`);
-  }
-  const b = $("#checkBtn"); if (b) b.onclick = () => { send({ type: "check" }); b.disabled = true; b.textContent = "Checking… results in about a minute"; };
+      <div><span>Source</span><b>Fleet's device API</b></div></div></div>
+    <section class="theme"><div class="card rows" style="padding:0">${list.map(policyRow).join("")}</div></section>
+    <div class="foot">The same list Fleet Desktop's My device page shows. If your organization publishes its policies, you can read the SQL there.</div></div>`;
   document.querySelectorAll(".row[data-n]").forEach(el => el.onclick = e => { if (e.target.closest(".expand")) return; OPEN = OPEN === el.dataset.n ? null : el.dataset.n; renderPolicies(); });
-  document.querySelectorAll("[data-evidence]").forEach(el => el.onclick = () => { SEL = el.dataset.evidence; setMode("detailed"); });
 }
 function policyRow(p) {
-  const st = p.local?.result || p.fleet_response || "unknown", open = OPEN === p.name;
+  const st = p.fleet_response || "unknown", open = OPEN === p.name;
   return `<div class="row" data-n="${esc(p.name)}"><span class="dot ${st}"></span>
     <div><div class="t">${esc(p.name)}${p.critical ? ' <span class="pill lv-high">Critical</span>' : ""}</div><div class="s">${esc(p.description)}</div></div>
-    <div class="meta">${answers(p.fleet_response, p.local, p.consistent)}</div>
-    ${open ? `<div class="expand">
-      ${p.resolution ? `<div class="quote"><span class="faint">If it fails:</span><br>${esc(p.resolution)}</div>` : ""}
-      ${explainBlock(p.explanation)}
-      ${p.install_software ? `<p class="muted">When this fails, Fleet installs or updates the app automatically.</p>` : ""}
-      <p><button class="linkbtn" data-evidence="${esc(p.name)}">Show the SQL and both answers</button></p></div>` : ""}</div>`;
-}
-function policyDetail(p) {
-  return `<div class="card"><div class="faint">${p.hidden ? "Hidden from Fleet Desktop" : "Shown in Fleet Desktop"}</div>
-    <div class="headrow"><h2 style="font-size:18px">${esc(p.name)}</h2><span class="pill lv-${p.explanation.level}">${LV[p.explanation.level]} personal data</span></div>
-    <p>${answers(p.fleet_response, p.local, p.consistent)}</p>
-    ${p.local?.error ? `<p class="warn">Local check error: ${esc(p.local.error)}</p>` : p.local ? `<p class="faint">Local check returned ${plural(p.local.rows, "row")} in ${p.local.ms} ms. A policy passes when its SQL returns at least one row.</p>` : ""}
-    <p>${esc(p.description)}</p>${p.resolution ? `<div class="quote"><span class="faint">If it fails:</span><br>${esc(p.resolution)}</div>` : ""}</div>
-  <div class="card"><h2>In plain language</h2>${explainBlock(p.explanation)}</div>
-  <div class="card"><h2>The question it asks</h2>${sqlBlock(p.query, p.source, "Source: " + p.query_source)}</div>`;
+    <div class="meta"><span class="status">Fleet: <b>${esc(p.fleet_response || "no result yet")}</b></span></div>
+    ${open && p.resolution ? `<div class="expand"><div class="quote"><span class="faint">If it fails:</span><br>${esc(p.resolution)}</div></div>` : ""}</div>`;
 }
 
 /* ---------- Labels ---------- */
@@ -517,7 +495,6 @@ function renderLabels() {
   if (!D.device) { $("#root").innerHTML = noDevice; return; }
   const all = D.labels, list = all.filter(l => !q() || (l.name + l.description + l.query).toLowerCase().includes(q()));
   const confirmed = all.filter(l => l.consistent === true).length, withSql = all.filter(l => l.query).length;
-  const pubMatch = all.filter(l => l.published?.sql_matches === true).length, pubDiff = all.filter(l => l.published?.sql_matches === false).length;
   const groups = [["Built in", list.filter(l => l.label_type === "builtin")], ["Set by your organization", list.filter(l => l.label_type !== "builtin")]];
   if (MODE === "simple") {
     $("#root").innerHTML = `<div class="simple"><div class="card hero">
@@ -525,8 +502,8 @@ function renderLabels() {
         <p class="muted">Labels group Macs so IT can target software, settings, and policies. Fleet decides membership by running each label's SQL on the Mac, or from a fact such as your department. Fleet only reports labels a Mac belongs to.</p></div>
       <div class="facts">
         <div><span>Membership confirmed on this Mac</span><b class="${confirmed === withSql ? "ok" : ""}">${confirmed} of ${withSql}</b></div>
-        <div><span>SQL matches published GitOps</span><b>${pubMatch}</b></div>
-        <div><span>SQL differs from published</span><b class="${pubDiff ? "warn" : ""}">${pubDiff}</b></div>
+        <div><span>SQL sent to this Mac by Fleet</span><b>${withSql}</b></div>
+        <div><span>Last checked on this Mac</span><b>${ago(D.checks_ran_at)}</b></div>
         <div><span>Set from a fact, not SQL</span><b>${all.length - withSql}</b></div></div></div>
       ${groups.filter(g => g[1].length).map(([t, ls]) => `<section class="theme"><div class="theme-head"><h2>${t}</h2></div>
         <div class="card rows" style="padding:0">${ls.map(labelRow).join("")}</div></section>`).join("")}</div>`;
@@ -537,10 +514,7 @@ function renderLabels() {
   document.querySelectorAll(".row[data-n]").forEach(el => el.onclick = e => { if (e.target.closest(".expand")) return; OPEN = OPEN === el.dataset.n ? null : el.dataset.n; renderLabels(); });
   document.querySelectorAll("[data-evidence]").forEach(el => el.onclick = () => { SEL = el.dataset.evidence; setMode("detailed"); });
 }
-function labelPub(l) {
-  const m = l.published?.sql_matches;
-  return m === true ? `<span class="ok check">Matches published SQL</span>` : m === false ? `<span class="warn">SQL differs from published</span>` : "";
-}
+function labelPub(l) { return ""; }
 function labelRow(l) {
   const open = OPEN === l.name;
   const what = l.query ? l.explanation.sentence : "Set from a fact Fleet knows about you or this Mac, not from SQL.";
@@ -554,7 +528,7 @@ function labelDetail(l) {
   return `<div class="card"><div class="faint">${esc(l.label_type)} · ${esc(l.membership_type)}</div><h2 style="font-size:18px">${esc(l.name)}</h2>
     <p>${l.query ? answers(null, l.local, l.consistent, "label") : "No SQL. Fleet sets this label from a fact such as your department."} ${labelPub(l)}</p><p>${esc(l.description)}</p></div>
     ${l.query ? `<div class="card"><h2>In plain language</h2>${explainBlock(l.explanation)}</div>
-    <div class="card"><h2>The question it asks</h2>${sqlBlock(l.query, l.published?.source, "SQL as Fleet sent it to this Mac")}</div>` : ""}`;
+    <div class="card"><h2>The question it asks</h2>${sqlBlock(l.query, "", "SQL as Fleet sent it to this Mac")}</div>` : ""}`;
 }
 
 /* ---------- Device record ---------- */

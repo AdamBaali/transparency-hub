@@ -12,6 +12,7 @@ Usage:
 
 osquery (any tool that runs osquery):
   thub summary [--json]              What osquery reports collect, by theme
+  thub ondemand [--json]             On-demand queries osquery has logged, such as live queries
   thub reports [--json] [--all]      Scheduled reports (--all adds ones that no longer run)
   thub report <name> [--json]        One report: explanation, schedule, latest result
 
@@ -19,15 +20,14 @@ Fleet (when fleetd is installed):
   thub policies [--json]             Policies on this Mac, shown and hidden, with Fleet's and a local answer
   thub labels [--json]               Labels this Mac is in, with their SQL and a local check
   thub device [--json]               What Fleet stores about this Mac: identity, people, network, software
-  thub check                         Re-run policy and label SQL on this Mac (root, or asks the app)
+  thub check                         Re-run label SQL on this Mac (root, or asks the app)
   thub coverage [--json]             Tables the reports use that the guide does not explain
   thub collect [--out DIR] [--owner USER] [--loop PID]
                                     Copy fleetd's logs for non-root use (run as root)
 
 <name> matches the full name, the title, or a unique part of either.
 Without root, thub reads the copy the app keeps. Run with sudo to read everything directly.
-Exit codes: 0 ok, 1 usage error, 2 no data, 3 no or many matching reports,
-4 a scheduled report's SQL differs from its published definition (coverage).
+Exit codes: 0 ok, 1 usage error, 2 no data, 3 no or many matching reports.
 """
 
 func printJSON(_ obj: Any) {
@@ -67,8 +67,7 @@ func brief(_ r: [String: Any]) -> [String: Any] {
     return ["name": r["name"]!, "title": r["title"]!, "scope": r["scope"]!, "scheduled": r["scheduled"]!,
             "interval_seconds": r["interval_seconds"]!, "interval": r["interval"]!, "rows": r["rows"]!,
             "last_result_at": r["last_result_at"]!, "theme": e["theme"]!, "level": e["level"]!, "sentence": e["sentence"]!,
-            "published_description": (r["published"] as? [String: Any])?["description"] ?? NSNull(),
-            "sql_matches_published": (r["published"] as? [String: Any])?["sql_matches"] ?? NSNull()]
+            "instance": r["instance"]!]
 }
 
 func requireData(_ snap: Snapshot) {
@@ -182,17 +181,6 @@ func runCLI(_ args: [String]) -> Never {
             for i in items { print(wrap("- " + i)) }
         }
         print("\nLevel \(e["level"]!): \(e["level_meaning"]!)")
-        if let p = r["published"] as? [String: Any] {
-            print("\nPublished by your organization:")
-            print(wrap(str(p["description"]).replacingOccurrences(of: "\n", with: " ")))
-            print("  Source: \(str(p["source"]))")
-            let m = p["sql_matches"] as? Bool
-            print("  SQL on this Mac matches the published SQL: \(m == nil ? "cannot check, the report no longer runs" : (m! ? "yes" : "NO"))")
-            print("  Results also sent to a log destination: \(p["automations_enabled"] as? Bool == true ? "yes" : "no")")
-            if p["discard_data"] as? Bool == true { print("  Fleet does not keep the results.") }
-        } else {
-            print("\nNot found in the published GitOps definitions.")
-        }
         let sql = (r["query"] as! String)
         print("\nSQL:\n" + (sql.isEmpty ? "  (not in the live schedule)" : sql.split(separator: "\n").map { "  " + $0 }.joined(separator: "\n")))
         let rows = r["latest_rows"] as! [[String: Any]]
@@ -205,31 +193,42 @@ func runCLI(_ args: [String]) -> Never {
         exit(0)
 
     case "policies", "labels":
+        guard fleetPresent() else { fail("fleetd is not installed on this Mac.", 2) }
         let device = loadDevice()
         guard device != nil else { fail("No device record. Open the app once, or run with sudo while online.", 2) }
         let checks = loadChecks()
-        let items = cmd == "policies" ? assemblePolicies(device: device, knowledge: knowledge, checks: checks)
-                                      : assembleLabels(device: device, knowledge: knowledge, checks: checks)
-        if json { printJSON(["schema_version": schemaVersion, "checks_ran_at": checks?["ran_at"] ?? NSNull(), cmd: items]); exit(0) }
         if cmd == "policies" {
-            let hidden = items.filter { $0["hidden"] as! Bool }.count
-            print("\(items.count) policies apply to this Mac: \(items.count - hidden) shown in Fleet Desktop, \(hidden) hidden.")
-            print("Local check: this Mac re-runs each policy's published SQL. \(checks.map { "Last run \(ago($0["ran_at"] as? Int))." } ?? "Not run yet: sudo thub check")\n")
-            print(pad("FLEET", 7) + pad("LOCAL", 7) + pad("AGREE", 7) + pad("SHOWN", 7) + "POLICY")
-            for p in items {
-                let agree = p["consistent"] as? Bool
-                print(pad(str(p["fleet_response"]).isEmpty ? "-" : str(p["fleet_response"]), 7)
-                      + pad(str((p["local"] as? [String: Any])?["result"]).isEmpty ? "-" : str((p["local"] as? [String: Any])?["result"]), 7)
-                      + pad(agree == nil ? "-" : (agree! ? "yes" : "NO"), 7) + pad(p["hidden"] as! Bool ? "hidden" : "yes", 7) + str(p["name"]))
-            }
+            let items = assemblePolicies(device: device, knowledge: knowledge)
+            let hidden = hiddenPolicyCount(device)
+            if json { printJSON(["schema_version": schemaVersion, "policies": items, "hidden_count": hidden as Any]); exit(0) }
+            print("Fleet shows \(items.count) policies to this Mac\(hidden.map { " and runs \($0) more it does not show" } ?? "").")
+            print("Fleet does not send policy SQL to the device, so the checks themselves are not visible here.\n")
+            for p in items { print(pad(str(p["fleet_response"]).isEmpty ? "-" : str(p["fleet_response"]), 7) + str(p["name"]) + (p["critical"] as? Bool == true ? "  (critical)" : "")) }
         } else {
-            print("This Mac is in \(items.count) labels. Fleet only reports labels a Mac belongs to.\n")
-            print(pad("TYPE", 13) + pad("LOCAL", 9) + pad("PUBLISHED", 11) + "LABEL")
+            let items = assembleLabels(device: device, knowledge: knowledge, checks: checks)
+            if json { printJSON(["schema_version": schemaVersion, "checks_ran_at": checks?["ran_at"] ?? NSNull(), "labels": items]); exit(0) }
+            print("This Mac is in \(items.count) labels. Fleet sends each label's SQL to the Mac, so this Mac can check its own membership.\n")
+            print(pad("TYPE", 13) + pad("THIS MAC", 10) + "LABEL")
             for l in items {
-                let pub = (l["published"] as? [String: Any]).map { ($0["sql_matches"] as? Bool).map { $0 ? "matches" : "DIFFERS" } ?? "no SQL" } ?? "-"
                 let local = (l["consistent"] as? Bool).map { $0 ? "member" : "NOT" } ?? (str(l["query"]).isEmpty ? "no SQL" : "-")
-                print(pad(str(l["membership_type"]), 13) + pad(local, 9) + pad(pub, 11) + str(l["name"]))
+                print(pad(str(l["membership_type"]), 13) + pad(local, 10) + str(l["name"]))
             }
+        }
+        exit(0)
+
+    case "ondemand":
+        let snap = loadSnapshot(knowledge: knowledge)
+        if json { printJSON(["schema_version": schemaVersion, "instances": snap.instances.map { ["name": $0["name"]!, "on_demand_enabled": $0["on_demand_enabled"]!, "on_demand_logging": $0["on_demand_logging"]!, "on_demand": $0["on_demand"]!] }]); exit(0) }
+        if snap.instances.isEmpty { fail("No osquery found on this Mac.", 2) }
+        for i in snap.instances {
+            let items = i["on_demand"] as! [[String: Any]]
+            print("\(i["name"]!): on-demand queries are \(i["on_demand_enabled"] as! Bool ? "on, checked every \(i["on_demand_interval"]!) seconds" : "off").")
+            print(i["on_demand_logging"] as! Bool ? "osquery logs every on-demand query by name." : "osquery only logs on-demand queries that fail. The distributed_loginfo flag would log all of them.")
+            print("\nSeen in osquery's logs: \(items.count)")
+            for q in items {
+                print("  \(pad(str(q["kind"]), 30))\(pad(str(q["label"]), 40))last \(ago(q["last_seen"] as? Int))\((q["errors"] as! Int) > 0 ? ", \(q["errors"]!) failed" : "")")
+            }
+            print()
         }
         exit(0)
 
@@ -250,14 +249,14 @@ func runCLI(_ args: [String]) -> Never {
         if getuid() != 0 {
             try? FileManager.default.createDirectory(at: copyDir(), withIntermediateDirectories: true)
             FileManager.default.createFile(atPath: copyDir().appendingPathComponent("check-request").path, contents: nil)
-            print("Asked the running app to re-check policies and labels. Or run: sudo thub check")
+            print("Asked the running app to re-check labels. Or run: sudo thub check")
             exit(0)
         }
         let device = loadDevice()
         let checks = runChecks(device: device, knowledge: knowledge)
-        let p = checks["policies"] as! [String: Any], l = checks["labels"] as! [String: Any]
+        let l = (checks["labels"] as? [String: Any]) ?? [:]
         if json { printJSON(checks); exit(0) }
-        print("Ran \(p.count) policy and \(l.count) label queries on this Mac. See: thub policies, thub labels")
+        print("Ran \(l.count) label queries on this Mac. See: thub labels")
         exit(0)
 
     case "agents", "overlap", "evidence":
@@ -296,31 +295,11 @@ func runCLI(_ args: [String]) -> Never {
     case "coverage":
         let snap = loadSnapshot(knowledge: knowledge); requireData(snap)
         var missing: [String: [String]] = [:]
-        var unpublished: [String] = [], mismatched: [String] = [], verified: [String] = []
-        for r in snap.reports {
-            let title = r["title"] as! String
-            for t in (r["explanation"] as! [String: Any])["tables_not_in_guide"] as! [String] { missing[t, default: []].append(title) }
-            guard r["scheduled"] as? Bool == true else { continue }
-            switch (r["published"] as? [String: Any])?["sql_matches"] as? Bool {
-            case nil: unpublished.append(title)
-            case true?: verified.append(title)
-            case false?: mismatched.append(title)
-            }
-        }
-        if json {
-            printJSON(["schema_version": schemaVersion, "knowledge": knowledge.path, "published": knowledge.publishedPath,
-                       "tables_not_in_guide": missing, "sql_matches_published": verified,
-                       "sql_differs_from_published": mismatched, "not_published": unpublished])
-            exit(mismatched.isEmpty ? 0 : 4)
-        }
+        if json { printJSON(["schema_version": schemaVersion, "knowledge": knowledge.path, "tables_not_in_guide": missing]); exit(0) }
         print("Table guide: \(knowledge.path), \(knowledge.tables.count) tables.")
         print(missing.isEmpty ? "  Every table used by these reports is in the guide." : "  Tables not in the guide:")
         for (t, titles) in missing.sorted(by: { $0.key < $1.key }) { print("  \(t): used by \(titles.joined(separator: ", "))") }
-        print("Published definitions: \(knowledge.publishedPath), \(knowledge.publishedReports.count) reports.")
-        print("  \(verified.count) scheduled reports match their published SQL.")
-        for t in mismatched { print("  SQL DIFFERS from published: \(t)") }
-        for t in unpublished { print("  Not published: \(t)") }
-        exit(mismatched.isEmpty ? 0 : 4)
+        exit(0)
 
     default:
         fail(usage, 1)

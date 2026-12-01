@@ -12,8 +12,6 @@ embed() { printf 'let %s = ##"""\n' "$1"; if [ -f "$2" ]; then cat "$2"; else pr
 {
   embed builtinKnowledgeJSON "$SRC/catalog/tables.json"
   embed builtinAgentsJSON "$SRC/catalog/agents.json"
-  # Optional: published definitions for the Fleet plugin, made by tools/fleet_import_gitops.py.
-  embed builtinPublishedJSON "$SRC/catalog/published.json"
 } > "$GEN/Catalogs.swift"
 
 rm -rf "$APP"

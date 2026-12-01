@@ -29,17 +29,17 @@ The hub finds every running `osqueryd`, reads its flags, and works out which pro
 - A plain-language explanation from a guide to 74 osquery tables (`catalog/tables.json`), with no AI and no network
 - What each query cannot see, and how personal its data is
 
-This covers Fleet, Kolide, Uptycs, Elastic, Wazuh, plain osquery, and anything else that writes osquery's filesystem logs.
+It also reads osquery's own status logs for on-demand queries, such as an admin's live query. osquery logs these by name when they fail, and every one when the `distributed_loginfo` flag is on. The hub says which applies, so you know whether the list is complete.
+
+This covers Fleet, Kolide, Uptycs, Elastic, Wazuh, plain osquery, and anything else that writes osquery's filesystem logs. Nothing depends on the organization publishing its configuration: the SQL, schedule, and results come from the running osquery.
 
 ### Fleet extras
 
 When fleetd is installed, three more tabs read Fleet's device API, the same source as Fleet Desktop:
 
-- **Policies:** shown and hidden, with Fleet's answer and this Mac's answer from re-running the SQL locally
-- **Labels:** with their SQL and a local membership check
+- **Policies:** the ones Fleet shows you, with your result, and how many more Fleet runs without showing you. Fleet does not send policy SQL to the device, so the hub says so instead of guessing.
+- **Labels:** Fleet sends label SQL to the device, so the hub re-runs it to confirm membership.
 - **Device record:** what Fleet stores, including identity provider details, IP location, and software last-opened dates
-
-Policy SQL and hidden policies come from your published GitOps. See `tools/fleet_import_gitops.py`.
 
 ## Simple and detailed
 
@@ -76,6 +76,10 @@ thub reports --json
 ```
 
 ```bash
+thub ondemand
+```
+
+```bash
 thub evidence --json
 ```
 
@@ -98,7 +102,7 @@ Only add a Team ID you have seen in a real signature (`codesign -dvv <path>`). K
 - Privacy permissions you granted yourself in System Settings live in a database macOS protects even from root, so the hub shows only permissions granted by profiles.
 - An entitlement means a tool is allowed to use Endpoint Security or network extensions. It does not prove what the tool collects.
 - Tools that send data without osquery do not reveal their queries. The hub shows what they can access, not what they collect.
-- Live queries an admin runs on demand leave no trace on the Mac.
+- On-demand queries show up only when osquery logs them: by default only failures, unless `distributed_loginfo` is on. Their SQL is not logged.
 
 ## Layout
 
@@ -111,7 +115,6 @@ Only add a Team ID you have seen in a real signature (`codesign -dvv <path>`). K
 | `Sources/CLI.swift`, `Sources/App.swift` | The `thub` CLI and the app window |
 | `Resources/index.html` | The page |
 | `catalog/` | Tool catalog and osquery table guide |
-| `tools/` | Fleet GitOps importer |
 
 ## License
 

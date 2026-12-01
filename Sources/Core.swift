@@ -56,6 +56,60 @@ func instanceName(_ o: [String: Any], catalog: Catalog) -> String {
     return "osquery"
 }
 
+// MARK: - On-demand (distributed) queries
+
+/// osquery's own status logs, newest last. They are small, so keep the last 30.
+func statusLogFiles(_ dir: String) -> [String] {
+    let files = (try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []
+    return Array(files.filter { $0.range(of: "^osqueryd\\.(INFO|WARNING|ERROR)\\.\\d{8}-", options: .regularExpression) != nil }.sorted().suffix(30))
+}
+
+/// Names the common query naming patterns. Unknown names are shown as they are.
+func classifyOnDemand(_ name: String) -> (kind: String, label: String) {
+    let patterns: [(String, String)] = [
+        ("^fleet_detail_query_(.+)$", "Built-in Fleet detail query"),
+        ("^fleet_policy_query_(\\d+)$", "Fleet policy"),
+        ("^fleet_label_query_(\\d+)$", "Fleet label"),
+        ("^fleet_distributed_query_(\\d+)$", "Live query run by an admin"),
+    ]
+    for (re, kind) in patterns {
+        if let r = name.range(of: re, options: .regularExpression) {
+            let tail = name[r].replacingOccurrences(of: "^fleet_[a-z]+_query_", with: "", options: .regularExpression)
+            return (kind, kind.hasPrefix("Built-in") ? tail.replacingOccurrences(of: "_", with: " ") : "#\(tail)")
+        }
+    }
+    return ("On-demand query", name)
+}
+
+/// On-demand queries that osquery mentions in its status logs. osquery logs a query's name
+/// when it fails, and every query when the distributed_loginfo flag is on.
+func onDemandQueries(in dir: URL) -> [[String: Any]] {
+    let lineRe = try! NSRegularExpression(pattern: "^([IWE])(\\d{2})(\\d{2}) (\\d{2}:\\d{2}:\\d{2})\\.\\d+ .*?\\] (Error executing|Executing)? ?distributed query:? ([A-Za-z0-9_.-]+):? ?(.*)$")
+    var byName: [String: [String: Any]] = [:]
+    let fmt = DateFormatter(); fmt.dateFormat = "yyyyMMdd HH:mm:ss"; fmt.timeZone = .current
+    for f in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasPrefix("osqueryd.") && f.range(of: "\\.\\d{8}-", options: .regularExpression) != nil {
+        // glog lines carry month and day but no year, so take the year from the file name.
+        let year = f.range(of: "\\d{8}", options: .regularExpression).map { String(f[$0].prefix(4)) } ?? "1970"
+        guard let text = try? String(contentsOf: dir.appendingPathComponent(f), encoding: .utf8) else { continue }
+        for line in text.split(separator: "\n") where line.contains("distributed query") {
+            let l = String(line), ns = l as NSString
+            guard let m = lineRe.firstMatch(in: l, range: NSRange(location: 0, length: ns.length)) else { continue }
+            let name = ns.substring(with: m.range(at: 6))
+            let rest = m.range(at: 7).location == NSNotFound ? "" : ns.substring(with: m.range(at: 7))
+            let isError = ns.substring(with: m.range(at: 1)) == "E" || (m.range(at: 5).location != NSNotFound && ns.substring(with: m.range(at: 5)) == "Error executing")
+            let t = fmt.date(from: "\(year)\(ns.substring(with: m.range(at: 2)))\(ns.substring(with: m.range(at: 3))) \(ns.substring(with: m.range(at: 4)))").map { Int($0.timeIntervalSince1970) } ?? 0
+            var item = byName[name] ?? { let c = classifyOnDemand(name); return ["name": name, "kind": c.kind, "label": c.label, "seen": 0, "errors": 0, "first_seen": t, "last_seen": t] }()
+            item["seen"] = (item["seen"] as! Int) + 1
+            item["first_seen"] = min(item["first_seen"] as! Int, t); item["last_seen"] = max(item["last_seen"] as! Int, t)
+            if isError { item["errors"] = (item["errors"] as! Int) + 1; item["last_error"] = rest }
+            // With distributed_loginfo some builds log the SQL after the name.
+            else if rest.range(of: "^\\s*(SELECT|WITH)\\b", options: [.regularExpression, .caseInsensitive]) != nil { item["sql"] = rest }
+            byName[name] = item
+        }
+    }
+    return byName.values.sorted { ($0["last_seen"] as! Int) > ($1["last_seen"] as! Int) }
+}
+
 // MARK: - Collecting (root)
 
 /// Copies root-only data into `out` so the signed-in user can read it: the evidence
@@ -79,7 +133,7 @@ func collectOnce(out: URL, owner: String?) {
            let data = try? JSONSerialization.data(withJSONObject: sched) {
             try? data.write(to: dir.appendingPathComponent("schedule.json"), options: .atomic)
         }
-        for f in logFiles {
+        for f in logFiles + statusLogFiles(str(o["logger_path"])) {
             if let d = try? Data(contentsOf: URL(fileURLWithPath: "\(str(o["logger_path"]))/\(f)")) {
                 try? d.write(to: dir.appendingPathComponent(f), options: .atomic)
             }
@@ -225,7 +279,6 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
                 "payload": latest?.raw ?? "",
             ]
             r["explanation"] = knowledge.explain(title: title, query: query, rows: rows, interval: interval)
-            r["published"] = knowledge.published(title: title, query: query, interval: interval) as Any
             reports.append(r)
         }
     }
@@ -238,7 +291,18 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
         : (try? String(contentsOf: copyDir().appendingPathComponent("collected_at"), encoding: .utf8))
             .flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
     return Snapshot(collectedAt: collected, source: live ? "live" : "copy", reports: reports,
-                    instances: instances.map { var m = $0.meta; m["name"] = instanceName($0.meta, catalog: catalog); m.removeValue(forKey: "flags"); return m })
+                    instances: instances.map { inst in
+                        var m = inst.meta
+                        let flags = m["flags"] as? [String: String] ?? [:]
+                        m["name"] = instanceName(inst.meta, catalog: catalog)
+                        m["on_demand"] = onDemandQueries(in: inst.dir)
+                        // osquery leaves distributed queries off unless told otherwise.
+                        m["on_demand_enabled"] = flags["disable_distributed"] == "false"
+                        m["on_demand_logging"] = flags["distributed_loginfo"] == "true"
+                        m["on_demand_interval"] = int(flags["distributed_interval"]) ?? 60
+                        m.removeValue(forKey: "flags")
+                        return m
+                    })
 }
 
 // MARK: - Explaining
@@ -251,47 +315,14 @@ struct Knowledge {
     let themes: [String: [String: String]]
     let levels: [String: String]
     let path: String
-    var publishedReports: [String: [String: Any]] = [:]
-    var publishedPolicies: [[String: Any]] = []
-    var publishedLabels: [String: [String: Any]] = [:]
-    var publishedSources: [[String: Any]] = []
-    var publishedPath = "built-in"
 
-    /// An admin can replace the built-in files by placing knowledge.json or
-    /// published.json in /Library/Application Support/TransparencyHub, for example with a Fleet script.
+    /// An admin can replace the built-in guide by placing knowledge.json in
+    /// /Library/Application Support/TransparencyHub.
     static func load() -> Knowledge {
-        func firstFile(_ name: String) -> (Data, String)? {
-            for p in ["/Library/Application Support/TransparencyHub/\(name)", appSupportDir().appendingPathComponent(name).path] {
-                if let d = FileManager.default.contents(atPath: p) { return (d, p) }
-            }
-            return nil
+        for p in ["/Library/Application Support/TransparencyHub/knowledge.json", appSupportDir().appendingPathComponent("knowledge.json").path] {
+            if let d = FileManager.default.contents(atPath: p), let k = Knowledge(data: d, path: p) { return k }
         }
-        var k: Knowledge = firstFile("knowledge.json").flatMap { Knowledge(data: $0.0, path: $0.1) }
-            ?? Knowledge(data: Data(builtinKnowledgeJSON.utf8), path: "built-in")!
-        let (rd, rp) = firstFile("published.json") ?? (Data(builtinPublishedJSON.utf8), "built-in")
-        if let obj = (try? JSONSerialization.jsonObject(with: rd)) as? [String: Any] {
-            k.publishedReports = (obj["reports"] as? [String: [String: Any]]) ?? [:]
-            k.publishedPolicies = (obj["policies"] as? [[String: Any]]) ?? []
-            k.publishedLabels = (obj["labels"] as? [String: [String: Any]]) ?? [:]
-            k.publishedSources = (obj["sources"] as? [[String: Any]]) ?? []
-            k.publishedPath = rp
-        }
-        return k
-    }
-
-    /// What the organization's GitOps repository says about a report, and whether
-    /// the SQL running on this Mac is the SQL published there.
-    func published(title: String, query: String, interval: Int?) -> [String: Any]? {
-        guard let p = publishedReports[title] else { return nil }
-        var out = p
-        out.removeValue(forKey: "query_sha256")
-        if query.isEmpty {
-            out["sql_matches"] = NSNull()
-        } else {
-            out["sql_matches"] = sha256Hex(normalizeSQL(query)) == str(p["query_sha256"])
-        }
-        out["interval_matches"] = interval.map { $0 == int(p["interval"]) } as Any
-        return out
+        return Knowledge(data: Data(builtinKnowledgeJSON.utf8), path: "built-in")!
     }
 
     init?(data: Data, path: String) {
@@ -463,11 +494,11 @@ func uiPayload(knowledge: Knowledge, mode: String) -> [String: Any] {
         "fleet": fleet,
         "summary": summarize(snap, knowledge: knowledge),
         "reports": snap.reports,
-        "policies": device == nil ? [] : assemblePolicies(device: device, knowledge: knowledge, checks: checks),
+        "policies": device == nil ? [] : assemblePolicies(device: device, knowledge: knowledge),
+        "hidden_policies": hiddenPolicyCount(device) as Any,
         "labels": device == nil ? [] : assembleLabels(device: device, knowledge: knowledge, checks: checks),
         "device": deviceRecord(device) as Any,
         "checks_ran_at": checks?["ran_at"] as Any,
-        "sources": knowledge.publishedSources,
         "levels": knowledge.levels,
         "themes": knowledge.themes,
         "ai_available": findClaude() != nil,

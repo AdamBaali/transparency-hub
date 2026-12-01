@@ -1,7 +1,5 @@
-// Fleet plugin: policies, labels, and the device record. Fleet runs policies and labels as
-// distributed queries, which osquery does not log on the host, so this file
-// reads them from Fleet's device API (the one Fleet Desktop's "My device" page
-// uses) and re-runs their SQL on this Mac to check Fleet's answers.
+// Fleet plugin: policies, labels, and the device record from Fleet's device API,
+// the same source Fleet Desktop's "My device" page uses. Only runs when fleetd is installed.
 import Foundation
 
 let deviceTokenFile = "/opt/orbit/identifier"
@@ -63,65 +61,24 @@ func fleetCollect(out: URL) {
 
 // MARK: - Assembling policies and labels
 
-func normalizedHash(_ q: String) -> String { sha256Hex(normalizeSQL(q)) }
-
-/// Policies that apply to this Mac: the ones Fleet shows the user, plus hidden ones
-/// that the published GitOps scopes to this Mac's fleet, platform, and labels.
-func assemblePolicies(device: [String: Any]?, knowledge: Knowledge, checks: [String: Any]?) -> [[String: Any]] {
+/// Policies as Fleet shows them to this Mac. Fleet's device API does not share policy SQL
+/// or hidden policies, so neither is shown; the hidden count comes from Fleet itself.
+func assemblePolicies(device: [String: Any]?, knowledge: Knowledge) -> [[String: Any]] {
     let host = device?["host"] as? [String: Any] ?? [:]
-    let fleet = str(host["fleet_name"])
-    let myLabels = Set(((host["labels"] as? [[String: Any]]) ?? []).map { str($0["name"]) })
-    let visible = (host["policies"] as? [[String: Any]]) ?? []
-    let published = knowledge.publishedPolicies.filter { p in
-        let f = str(p["fleet"]); guard f == "Global" || f == fleet else { return false }
-        let plat = str(p["platform"]); if !plat.isEmpty && !plat.contains("darwin") { return false }
-        let inc = (p["labels_include_any"] as? [String]) ?? [], exc = (p["labels_exclude_any"] as? [String]) ?? []
-        if !inc.isEmpty && myLabels.isDisjoint(with: inc) { return false }
-        return myLabels.isDisjoint(with: exc)
-    }
-    let localChecks = (checks?["policies"] as? [String: [String: Any]]) ?? [:]
-    var out: [[String: Any]] = []
-    var names = Set<String>()
-    func build(_ name: String, fleetView: [String: Any]?, pub: [String: Any]?) -> [String: Any] {
-        let query = str(pub?["query"])
-        let local = localChecks[name]
-        let response = fleetView.map { str($0["response"]) }
-        var item: [String: Any] = [
-            "name": name,
-            "description": str(fleetView?["description"] ?? pub?["description"]),
-            "resolution": str(fleetView?["resolution"] ?? pub?["resolution"]),
-            "critical": (fleetView?["critical"] as? Bool) ?? (pub?["critical"] as? Bool) ?? false,
-            "hidden": fleetView == nil,
-            "fleet_response": response.flatMap { $0.isEmpty ? nil : $0 }.map { $0 as Any } ?? NSNull(),
-            "query": query,
-            "query_source": str(pub?["query_source"]).isEmpty ? "not published" : str(pub?["query_source"]),
-            "source": str(pub?["source"]),
-            "install_software": (pub?["install_software"] as? Bool) ?? false,
-            "local": local.map { $0 as Any } ?? NSNull(),
+    return ((host["policies"] as? [[String: Any]]) ?? []).map { v in
+        [
+            "name": str(v["name"]),
+            "description": str(v["description"]),
+            "resolution": str(v["resolution"]),
+            "critical": (v["critical"] as? Bool) ?? false,
+            "fleet_response": str(v["response"]).isEmpty ? NSNull() : str(v["response"]) as Any,
         ]
-        var e = knowledge.explain(title: name, query: query, rows: [], interval: nil)
-        e.removeValue(forKey: "found"); e.removeValue(forKey: "schedule")
-        item["explanation"] = e
-        // Agreement means the published SQL gives Fleet's answer on this Mac.
-        if let r = response, !r.isEmpty, let l = local?["result"] as? String, l == "pass" || l == "fail" {
-            item["consistent"] = (r == l)
-        } else {
-            item["consistent"] = NSNull()
-        }
-        return item
-    }
-    for v in visible {
-        let name = str(v["name"])
-        names.insert(name)
-        out.append(build(name, fleetView: v, pub: published.first { str($0["name"]) == name } ?? knowledge.publishedPolicies.first { str($0["name"]) == name }))
-    }
-    for p in published where !names.contains(str(p["name"])) {
-        names.insert(str(p["name"]))
-        out.append(build(str(p["name"]), fleetView: nil, pub: p))
-    }
-    return out.sorted { a, b in
-        (a["hidden"] as! Bool ? 1 : 0, str(a["name"]).lowercased()) < (b["hidden"] as! Bool ? 1 : 0, str(b["name"]).lowercased())
-    }
+    }.sorted { str($0["name"]).lowercased() < str($1["name"]).lowercased() }
+}
+
+/// How many policies Fleet runs on this Mac without showing them, as Fleet reports it.
+func hiddenPolicyCount(_ device: [String: Any]?) -> Int? {
+    int(((device?["host"] as? [String: Any])?["issues"] as? [String: Any])?["hidden_policies_count"])
 }
 
 func assembleLabels(device: [String: Any]?, knowledge: Knowledge, checks: [String: Any]?) -> [[String: Any]] {
@@ -129,16 +86,12 @@ func assembleLabels(device: [String: Any]?, knowledge: Knowledge, checks: [Strin
     let localChecks = (checks?["labels"] as? [String: [String: Any]]) ?? [:]
     return ((host["labels"] as? [[String: Any]]) ?? []).map { l in
         let name = str(l["name"]), query = str(l["query"])
-        let pub = knowledge.publishedLabels[name]
         var item: [String: Any] = [
             "name": name,
             "description": str(l["description"]),
             "label_type": str(l["label_type"]),
             "membership_type": str(l["label_membership_type"]),
             "query": query,
-            "published": pub.map { p -> [String: Any] in
-                ["source": str(p["source"]), "sql_matches": query.isEmpty ? NSNull() : (normalizedHash(query) == str(p["query_sha256"])) as Any]
-            }.map { $0 as Any } ?? NSNull(),
             "local": localChecks[name].map { $0 as Any } ?? NSNull(),
         ]
         var e = knowledge.explain(title: name, query: query, rows: [], interval: nil)
@@ -154,23 +107,20 @@ func assembleLabels(device: [String: Any]?, knowledge: Knowledge, checks: [Strin
     }.sorted { str($0["name"]).lowercased() < str($1["name"]).lowercased() }
 }
 
-/// Runs every policy and label query on this Mac. Needs root. A query that returns
-/// a row passes, which is how Fleet scores policies and dynamic labels.
+/// Re-runs every label query on this Mac. Needs root. Fleet sends label SQL to the
+/// device, so this checks Fleet's membership with nothing but on-device data.
 func runChecks(device: [String: Any]?, knowledge: Knowledge) -> [String: Any] {
-    var pol: [String: Any] = [:], lab: [String: Any] = [:]
-    guard let inst = fleetInstance() else { return ["ran_at": Int(Date().timeIntervalSince1970), "policies": pol, "labels": lab, "error": "fleetd's osquery is not running"] }
+    var lab: [String: Any] = [:]
+    guard let inst = fleetInstance() else { return ["ran_at": Int(Date().timeIntervalSince1970), "labels": lab, "error": "fleetd's osquery is not running"] }
     func check(_ sql: String) -> [String: Any] {
         let r = runLocalSQL(sql, binary: inst.binary, socket: inst.socket)
         if let rows = r.rows { return ["result": rows.isEmpty ? "fail" : "pass", "rows": rows.count, "ms": r.ms] }
         return ["result": "error", "error": r.error ?? "", "ms": r.ms]
     }
-    for p in assemblePolicies(device: device, knowledge: knowledge, checks: nil) {
-        let q = str(p["query"]); if !q.isEmpty { pol[str(p["name"])] = check(q) }
-    }
     for l in assembleLabels(device: device, knowledge: knowledge, checks: nil) {
         let q = str(l["query"]); if !q.isEmpty { lab[str(l["name"])] = check(q) }
     }
-    return ["ran_at": Int(Date().timeIntervalSince1970), "policies": pol, "labels": lab]
+    return ["ran_at": Int(Date().timeIntervalSince1970), "labels": lab]
 }
 
 func loadChecks() -> [String: Any]? {
