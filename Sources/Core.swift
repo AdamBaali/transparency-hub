@@ -22,6 +22,11 @@ func readLiveSchedule(binary: String, socket: String) -> [[String: Any]]? {
     return r.rows
 }
 
+func readPacks(binary: String, socket: String) -> [String]? {
+    guard FileManager.default.fileExists(atPath: socket) else { return nil }
+    return runLocalSQL("SELECT name FROM osquery_packs", binary: binary, socket: socket).rows?.map { str($0["name"]) }
+}
+
 /// Runs one query inside a running osqueryd, so that instance's extension tables are available.
 func runLocalSQL(_ sql: String, binary: String, socket: String, timeout: TimeInterval = 60) -> (rows: [[String: Any]]?, error: String?, ms: Int) {
     let p = Process()
@@ -133,6 +138,10 @@ func collectOnce(out: URL, owner: String?) {
            let data = try? JSONSerialization.data(withJSONObject: sched) {
             try? data.write(to: dir.appendingPathComponent("schedule.json"), options: .atomic)
         }
+        if let packs = readPacks(binary: str(o["binary"]), socket: str(o["socket"])),
+           let data = try? JSONSerialization.data(withJSONObject: packs) {
+            try? data.write(to: dir.appendingPathComponent("packs.json"), options: .atomic)
+        }
         for f in logFiles + statusLogFiles(str(o["logger_path"])) {
             if let d = try? Data(contentsOf: URL(fileURLWithPath: "\(str(o["logger_path"]))/\(f)")) {
                 try? d.write(to: dir.appendingPathComponent(f), options: .atomic)
@@ -177,7 +186,16 @@ func str(_ v: Any?) -> String {
 }
 func int(_ v: Any?) -> Int? { Int(str(v)) }
 
-func parseName(_ name: String) -> (scope: String, title: String) {
+func parseName(_ name: String, packs: [String] = []) -> (scope: String, title: String) {
+    // osquery names pack queries pack_<pack>_<query>. Pack names can contain underscores,
+    // so match the real pack names from osquery_packs, longest first.
+    for p in packs.sorted(by: { $0.count > $1.count }) where !p.isEmpty {
+        for prefix in ["pack_\(p)_", "pack/\(p)/"] where name.hasPrefix(prefix) {
+            if p == "Global" { return ("All hosts", String(name.dropFirst(prefix.count))) }
+            if p.hasPrefix("team-") { return ("Team " + p.dropFirst(5), String(name.dropFirst(prefix.count))) }
+            return ("Pack " + p, String(name.dropFirst(prefix.count)))
+        }
+    }
     // Fleet writes pack/<Global|team-N>/<name>. Plain osquery packs write pack/<pack>/<name> or pack_<pack>_<name>.
     let re = try! NSRegularExpression(pattern: "^pack[/_](Global|team-(\\d+))[/_](.*)$", options: [.dotMatchesLineSeparators])
     let ns = name as NSString
@@ -208,44 +226,89 @@ func rowKey(_ r: [String: Any]) -> String {
 func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Snapshot {
     let live = getuid() == 0
     // Each osquery instance: as root read it in place, otherwise read the collector's copy.
-    var instances: [(meta: [String: Any], dir: URL, schedule: [[String: Any]])] = []
+    var instances: [(meta: [String: Any], dir: URL, schedule: [[String: Any]]?, packs: [String])] = []
     if live {
         for o in osqueryInstances(processes()) {
             instances.append((o, URL(fileURLWithPath: str(o["logger_path"])),
-                              readLiveSchedule(binary: str(o["binary"]), socket: str(o["socket"])) ?? []))
+                              readLiveSchedule(binary: str(o["binary"]), socket: str(o["socket"])),
+                              readPacks(binary: str(o["binary"]), socket: str(o["socket"])) ?? []))
         }
     } else {
         let base = copyDir().appendingPathComponent("osquery")
         for id in (try? FileManager.default.contentsOfDirectory(atPath: base.path)) ?? [] {
             let dir = base.appendingPathComponent(id)
             guard let m = (try? Data(contentsOf: dir.appendingPathComponent("meta.json"))).flatMap({ (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }) else { continue }
-            let text = (try? String(contentsOf: dir.appendingPathComponent("schedule.json"), encoding: .utf8)) ?? "[]"
-            let s = text.firstIndex(of: "[").flatMap { (try? JSONSerialization.jsonObject(with: Data(text[$0...].utf8))) as? [[String: Any]] } ?? []
-            instances.append((m, dir, s))
+            let text = try? String(contentsOf: dir.appendingPathComponent("schedule.json"), encoding: .utf8)
+            let s = text.flatMap { t in t.firstIndex(of: "[").flatMap { (try? JSONSerialization.jsonObject(with: Data(t[$0...].utf8))) as? [[String: Any]] } }
+            let packs = (try? Data(contentsOf: dir.appendingPathComponent("packs.json"))).flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String] } ?? []
+            instances.append((m, dir, s, packs))
         }
     }
 
     struct Run { var time: Int; var rows: [[String: Any]]; var raw: String }
     var reports: [[String: Any]] = []
-    for inst in instances {
-        let instName = instanceName(inst.meta, catalog: catalog)
+    // Two instances from the same tool get their server or config folder added to the name.
+    let baseNames = instances.map { instanceName($0.meta, catalog: catalog) }
+    func displayName(_ i: Int) -> String {
+        let base = baseNames[i]
+        guard baseNames.filter({ $0 == base }).count > 1 else { return base }
+        let m = instances[i].meta, flags = m["flags"] as? [String: String] ?? [:]
+        let detail = str(m["server"]).isEmpty ? ((flags["config_path"] ?? str(m["socket"])) as NSString).deletingLastPathComponent.split(separator: "/").suffix(2).joined(separator: "/") : str(m["server"])
+        return "\(base) (\(detail))"
+    }
+    for (idx, inst) in instances.enumerated() {
+        let instName = displayName(idx)
+        let scheduleKnown = inst.schedule != nil
         var runs: [String: [Run]] = [:]
+        // Differential lines: one per added or removed row, batched by the run that produced them.
+        var diffs: [String: [(time: Int, batch: String, action: String, row: [String: Any], raw: String)]] = [:]
         for f in logFiles {
             guard let text = try? String(contentsOf: inst.dir.appendingPathComponent(f), encoding: .utf8) else { continue }
             for line in text.split(separator: "\n") {
                 guard let obj = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
                       let name = obj["name"] as? String else { continue }
-                // Snapshot logging sends the whole result; differential sends one row per line.
-                let rows = (obj["snapshot"] as? [[String: Any]]) ?? [(obj["columns"] as? [String: Any]) ?? [:]]
-                runs[name, default: []].append(Run(time: int(obj["unixTime"]) ?? 0, rows: rows, raw: String(line)))
+                let time = int(obj["unixTime"]) ?? 0
+                if let snap = obj["snapshot"] as? [[String: Any]] {
+                    runs[name, default: []].append(Run(time: time, rows: snap, raw: String(line)))
+                } else if let cols = obj["columns"] as? [String: Any] {
+                    diffs[name, default: []].append((time, "\(time)-\(str(obj["epoch"]))-\(str(obj["counter"]))", str(obj["action"]), cols, String(line)))
+                } else if let batch = obj["diffResults"] as? [String: Any] {
+                    // Batched event format: one line holds every added and removed row.
+                    for (action, key) in [("removed", "removed"), ("added", "added")] {
+                        for row in (batch[key] as? [[String: Any]]) ?? [] {
+                            diffs[name, default: []].append((time, "\(time)-\(str(obj["epoch"]))-\(str(obj["counter"]))", action, row, String(line)))
+                        }
+                    }
+                }
+            }
+        }
+        // Replay additions and removals so each run shows the full result, as a snapshot would.
+        for (name, lines) in diffs {
+            // Identical rows can appear more than once (an IPv4 and an IPv6 listener), so count them.
+            var state: [String: (row: [String: Any], count: Int)] = [:]
+            var order: [String] = []
+            var grouped: [String: [(time: Int, batch: String, action: String, row: [String: Any], raw: String)]] = [:]
+            for l in lines.sorted(by: { $0.time < $1.time }) {
+                if grouped[l.batch] == nil { order.append(l.batch) }
+                grouped[l.batch, default: []].append(l)
+            }
+            for b in order {
+                let ls = grouped[b]!
+                for l in ls {
+                    let k = rowKey(l.row)
+                    let n = (state[k]?.count ?? 0) + (l.action == "removed" ? -1 : 1)
+                    state[k] = n > 0 ? (l.row, n) : nil
+                }
+                runs[name, default: []].append(Run(time: ls[0].time, rows: state.values.flatMap { Array(repeating: $0.row, count: $0.count) },
+                                                   raw: ls.map(\.raw).joined(separator: "\n")))
             }
         }
         var byName: [String: [String: Any]] = [:]
-        for s in inst.schedule { if let n = s["name"] as? String { byName[n] = s } }
+        for s in inst.schedule ?? [] { if let n = s["name"] as? String { byName[n] = s } }
         for n in runs.keys where byName[n] == nil { byName[n] = [:] }
 
         for (name, s) in byName {
-            let (scope, title) = parseName(name)
+            let (scope, title) = parseName(name, packs: inst.packs)
             let history = (runs[name] ?? []).sorted { $0.time < $1.time }
             let latest = history.last
             let prev = history.count > 1 ? history[history.count - 2] : nil
@@ -262,10 +325,12 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
             var r: [String: Any] = [
                 "name": name, "title": title, "scope": scope,
                 "instance": instName, "instance_id": str(inst.meta["id"]),
-                "scheduled": !s.isEmpty,
+                // When the schedule cannot be read, a report with results still ran, so do not call it retired.
+                "scheduled": !s.isEmpty || (!scheduleKnown && !history.isEmpty),
+                "schedule_known": scheduleKnown,
                 "query": query,
                 "interval_seconds": interval as Any,
-                "interval": humanInterval(interval),
+                "interval": scheduleKnown ? humanInterval(interval) : "schedule unknown",
                 "executions": int(s["executions"]) as Any,
                 "wall_time_ms": int(s["wall_time_ms"]) as Any,
                 "denylisted": str(s["denylisted"]) == "1",
@@ -291,10 +356,14 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
         : (try? String(contentsOf: copyDir().appendingPathComponent("collected_at"), encoding: .utf8))
             .flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
     return Snapshot(collectedAt: collected, source: live ? "live" : "copy", reports: reports,
-                    instances: instances.map { inst in
+                    instances: instances.enumerated().map { idx, inst in
                         var m = inst.meta
                         let flags = m["flags"] as? [String: String] ?? [:]
-                        m["name"] = instanceName(inst.meta, catalog: catalog)
+                        m["name"] = displayName(idx)
+                        m["schedule_readable"] = inst.schedule != nil
+                        // Only osquery's filesystem logger keeps results on the Mac.
+                        m["results_on_disk"] = str(m["logger_plugin"]).split(separator: ",").contains("filesystem")
+                        m["config"] = str(m["server"]).isEmpty ? (flags["config_path"] ?? "osquery's default config path") : str(m["server"])
                         m["on_demand"] = onDemandQueries(in: inst.dir)
                         // osquery leaves distributed queries off unless told otherwise.
                         m["on_demand_enabled"] = flags["disable_distributed"] == "false"

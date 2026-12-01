@@ -259,7 +259,7 @@ function simpleRow(r) {
   return `<div class="row" data-n="${esc(r.name)}">
     <span class="dot ${e.level}" title="${LV[e.level]} personal data level"></span>
     <div><div class="t">${esc(r.title)}</div><div class="s">${esc(e.sentence)}</div></div>
-    <div class="meta">${esc(r.interval)}<br>${verifiedBadge(r)}</div>
+    <div class="meta">${esc(r.interval)}${D.instances.length > 1 ? `<br>${esc(r.instance)}` : ""}</div>
     ${open ? `<div class="expand">
     
       <div class="grid2">
@@ -456,8 +456,18 @@ function onDemandCard() {
   if (!D.instances.length) return "";
   return D.instances.map(i => {
     const od = i.on_demand || [];
-    return `<div class="card" style="margin-top:14px"><h2>On-demand queries: ${esc(i.name)}</h2>
-      <p class="muted">Besides scheduled reports, osquery runs queries on request, such as an admin's live query.
+    const n = D.reports.filter(r => r.instance === i.name && r.scheduled).length;
+    return `<div class="card" style="margin-top:14px"><h2>osquery: ${esc(i.name)}</h2>
+      <div class="chips">
+        <span class="chip">${plural(n, "scheduled query", "scheduled queries")}</span>
+        <span class="chip">Config: ${esc(i.config)}</span>
+        <span class="chip">Results sent with: ${esc(i.logger_plugin)}</span>
+        <span class="chip ${i.results_on_disk ? "" : "warn"}">${i.results_on_disk ? "Keeps a copy of results on this Mac" : "Keeps no results on this Mac"}</span>
+        ${i.schedule_readable === false ? `<span class="chip warn">Schedule could not be read</span>` : ""}
+      </div>
+      ${i.results_on_disk ? "" : `<p class="muted">This osquery sends results without writing them to disk, so you can see what it asks and how often, but not the answers it sent.</p>`}
+      <h3>On-demand queries</h3>
+      <p class="muted">Besides scheduled queries, osquery runs queries on request, such as an admin's live query.
       ${i.on_demand_enabled ? `This osquery checks for new requests every ${i.on_demand_interval} seconds.` : "On-demand queries are off for this osquery."}
       ${i.on_demand_logging ? "It logs every on-demand query by name." : "It only logs the ones that fail, so this list is incomplete. The osquery setting <code>distributed_loginfo</code> would log all of them."}</p>
       ${od.length ? table(od.slice(0, MODE === "simple" ? 8 : 200).map(x => ({ kind: x.kind, query: x.label, "last seen": ago(x.last_seen), "times seen": x.seen, failed: x.errors || "" })), 200) : `<p class="faint">None found in osquery's logs.</p>`}

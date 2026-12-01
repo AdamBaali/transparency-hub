@@ -162,11 +162,13 @@ func runCLI(_ args: [String]) -> Never {
         guard rest.count >= 2 else { fail("Usage: thub report <name> [--json]", 1) }
         let q = rest[1...].joined(separator: " ")
         let snap = loadSnapshot(knowledge: knowledge); requireData(snap)
-        let exact = snap.reports.filter { $0["name"] as! String == q || ($0["title"] as! String).caseInsensitiveCompare(q) == .orderedSame }
-        let partial = snap.reports.filter { ($0["name"] as! String).localizedCaseInsensitiveContains(q) }
+        // Match "name", "title", or "<instance> <name>" so reports with the same name in two osquery instances can be told apart.
+        func full(_ r: [String: Any]) -> String { "\(r["instance"]!) \(r["name"]!)" }
+        let exact = snap.reports.filter { $0["name"] as! String == q || ($0["title"] as! String).caseInsensitiveCompare(q) == .orderedSame || full($0) == q }
+        let partial = snap.reports.filter { full($0).localizedCaseInsensitiveContains(q) }
         let hits = exact.isEmpty ? partial : exact
         guard hits.count == 1, let r = hits.first else {
-            fail(hits.isEmpty ? "No report matches \"\(q)\"." : "\(hits.count) reports match \"\(q)\":\n" + hits.map { "  " + ($0["name"] as! String) }.joined(separator: "\n"), 3)
+            fail(hits.isEmpty ? "No report matches \"\(q)\"." : "\(hits.count) reports match \"\(q)\". Add the instance name:\n" + hits.map { "  " + full($0) }.joined(separator: "\n"), 3)
         }
         if json { var out = r; out["schema_version"] = schemaVersion; printJSON(out); exit(0) }
         let e = r["explanation"] as! [String: Any]
