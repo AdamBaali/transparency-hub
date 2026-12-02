@@ -4,7 +4,7 @@
 
 - **Ask the OS, not the vendor.** Capabilities come only from evidence macOS records. The catalog adds names and documented features, and the page shows those apart.
 - **Work for any tool.** Vendors are grouped by code-signing Team ID. An unknown tool still appears with its signer and what it is allowed to do.
-- **Local and free.** Explanations come from bundled guides, not AI. The optional Claude button is the only part that uses the network.
+- **Local and free.** Explanations come from bundled guides, not AI. An optional button asks Apple Intelligence's on-device model for a longer answer, only when the user clicks it and only on Macs where Apple Intelligence is on. Nothing leaves the Mac.
 - **Simple first.** One sentence per tool and per query, with evidence one click away.
 - **Read-only.** Root is used only to read files macOS protects, and the collector exits with the app.
 

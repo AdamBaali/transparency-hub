@@ -566,14 +566,7 @@ func uiPayload(knowledge: Knowledge, mode: String) -> [String: Any] {
         "reports": snap.reports,
         "levels": knowledge.levels,
         "themes": knowledge.themes,
-        "ai_available": findClaude() != nil,
+        "ai_available": appleAIAvailable(),
         "mode": mode,
     ]
-}
-
-func findClaude() -> String? {
-    let home = FileManager.default.homeDirectoryForCurrentUser.path
-    for p in ["\(home)/.local/bin/claude", "\(home)/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
-    where FileManager.default.isExecutableFile(atPath: p) { return p }
-    return nil
 }

@@ -318,8 +318,8 @@ function detailReport(r) {
     ${e.data_notes.length ? `<h3>Data that adds detail</h3><ul class="plain">${e.data_notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     <p class="faint" style="margin-bottom:0">Explained on this Mac from the table guide (tables: ${esc(e.tables.join(", ") || "none")}).${e.tables_not_in_guide.length ? ` Not in the guide: ${esc(e.tables_not_in_guide.join(", "))}.` : ""}</p>
     ${D.ai_available ? `<div style="margin-top:12px">${ai?.text ? `<div class="md quote">${md(ai.text)}</div>` : ai?.error ? `<p class="warn">${esc(ai.error)}</p>` : ""}
-      <button class="btn ghost" id="aiBtn" ${ai?.pending ? "disabled" : ""}>${ai?.pending ? "Asking Claude…" : "Ask Claude for a longer answer"}</button>
-      <span class="faint"> Uses your own Claude account. Sends this report's SQL and a sample of its result.</span></div>` : ""}
+      <button class="btn ghost" id="aiBtn" ${ai?.pending ? "disabled" : ""}>${ai?.pending ? "Asking Apple Intelligence…" : "Explain with Apple Intelligence"}</button>
+      <span class="faint"> Runs on this Mac with Apple Intelligence. Nothing leaves this Mac.</span></div>` : ""}
   </div>
   <div class="card"><h2>Where this comes from</h2><p class="muted">The SQL and schedule come from the running osquery's own schedule table. The result is the exact line osquery wrote to its log and sent to ${esc(r.instance || "its server")}. Nothing here comes from the vendor or your organization's description of it.</p></div>
   <div class="card"><h2>What it found on this Mac</h2><p class="muted">Latest result, ${when(r.last_result_at)}. ${plural(r.rows, "row")}.</p>${table(r.latest_rows)}
