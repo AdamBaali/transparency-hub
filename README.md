@@ -89,20 +89,6 @@ Detection does not need the catalog, so an unknown tool still shows up with its 
 
 Only add a Team ID you have seen in a real signature (`codesign -dvv <path>`). Keep documented features to what the vendor's own documentation says.
 
-## Optional AI
-
-Detailed mode can ask an AI model for a longer explanation of a report, and so can `thub ask <report>`. It runs only when you ask.
-
-The hub tries a local model first, so nothing leaves the Mac and nothing costs money. Any OpenAI-compatible server works, such as llama.cpp's `llama-server`, Ollama, or LM Studio. The default address is `http://127.0.0.1:8089/v1`:
-
-```bash
-llama-server -m ~/models/<model>.gguf --host 127.0.0.1 --port 8089
-```
-
-To use another address, set `THUB_AI_URL`, or run `defaults write io.github.transparency-hub aiURL <url>`.
-
-If no local model is running, the hub falls back to the Claude Code CLI with your own sign-in. Every answer says which one wrote it. AI answers can overstate what a report sees, so the built-in explanation stays the main one.
-
 ## Limits
 
 - Privacy permissions you granted yourself in System Settings live in a database macOS protects even from root, so the hub shows only permissions granted by profiles.
