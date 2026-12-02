@@ -86,8 +86,12 @@ Without `sudo`, `thub` reads everything macOS permits directly (including config
 
 ## Roadmap
 
-- [Vendor-neutral collector for management scripts and custom attributes](https://github.com/AdamBaali/transparency-hub/issues/1) — what ran, when, and an optional IT-published manifest saying what each check collects.
-- [High-impact improvements](https://github.com/AdamBaali/transparency-hub/issues/2) — an MDM-deployable read-only collector so standard users never see a password prompt, a "What changed?" timeline, a wider catalogue, redacted exports for Works Councils, and a signed and notarised release with a Homebrew Cask.
+- [See which IT scripts and checks ran on my Mac](https://github.com/AdamBaali/transparency-hub/issues/1)
+- [See osquery reports without an admin password](https://github.com/AdamBaali/transparency-hub/issues/2)
+- [Show what changed since the last scan](https://github.com/AdamBaali/transparency-hub/issues/3)
+- [Export a report without personal details](https://github.com/AdamBaali/transparency-hub/issues/4)
+- [Add more tools to the catalogue](https://github.com/AdamBaali/transparency-hub/issues/5) (good first issue)
+- [Signed release and Homebrew Cask](https://github.com/AdamBaali/transparency-hub/issues/6)
 
 ## Contributing
 
