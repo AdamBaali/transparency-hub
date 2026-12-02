@@ -13,6 +13,7 @@ Usage:
 osquery (any tool that runs osquery):
   thub summary [--json]              What osquery reports collect, by theme
   thub ondemand [--json]             On-demand queries osquery has logged, such as live queries
+  thub ask <report> [--json]         A longer explanation from a local model, or Claude if none is running
   thub reports [--json] [--all]      Scheduled reports (--all adds ones that no longer run)
   thub report <name> [--json]        One report: explanation, schedule, latest result
 
@@ -214,6 +215,20 @@ func runCLI(_ args: [String]) -> Never {
             for x in o { print("\((x["tools"] as! [String]).count) tools can do this: \(x["plain"]!)\n  " + (x["tools"] as! [String]).joined(separator: ", ")) }
             for x in c { print("\((x["tools"] as! [String]).count) tools in the same category, \(x["label"]!):\n  " + (x["tools"] as! [String]).joined(separator: ", ")) }
         }
+        exit(0)
+
+    case "ask":
+        // A longer explanation from a local model if one is running, otherwise Claude.
+        guard rest.count >= 2 else { fail("Usage: thub ask <report>", 1) }
+        let q = rest[1...].joined(separator: " ")
+        let snap = loadSnapshot(knowledge: knowledge)
+        let hits = snap.reports.filter { "\($0["instance"]!) \($0["name"]!)".localizedCaseInsensitiveContains(q) }
+        guard hits.count == 1, let r = hits.first else { fail(hits.isEmpty ? "No report matches \"\(q)\"." : "\(hits.count) reports match \"\(q)\". Be more specific.", 3) }
+        let a = askAI(reportPrompt(r))
+        if json { printJSON(["schema_version": schemaVersion, "report": r["name"]!, "provider": a.provider, "text": a.text as Any, "error": a.error as Any]); exit(a.text == nil ? 1 : 0) }
+        guard let text = a.text else { fail(a.error ?? "No answer.", 1) }
+        print(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        print("\n(Written by \(a.provider).)")
         exit(0)
 
     case "ui-data":

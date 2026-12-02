@@ -104,6 +104,7 @@ Only add a Team ID you have seen in a real signature (`codesign -dvv <path>`). K
 | `Sources/Agents.swift` | Groups evidence by vendor, applies the catalog, finds overlap |
 | `Sources/Core.swift` | osquery reports and the table guide explainer |
 | `Sources/CLI.swift`, `Sources/App.swift` | The `thub` CLI and the app window |
+| `Sources/AI.swift` | Optional explanations: local model first, Claude as fallback |
 | `Resources/index.html` | The page |
 | `catalog/` | Tool catalog and osquery table guide |
 

@@ -566,7 +566,7 @@ func uiPayload(knowledge: Knowledge, mode: String) -> [String: Any] {
         "reports": snap.reports,
         "levels": knowledge.levels,
         "themes": knowledge.themes,
-        "ai_available": findClaude() != nil,
+        "ai_provider": aiProvider() as Any,
         "mode": mode,
     ]
 }

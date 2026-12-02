@@ -83,39 +83,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
     }
 
-    /// Optional. Runs only when the user clicks, with their own Claude Code sign-in.
+    /// Optional. Runs only when the user clicks: a local model if one is running, otherwise Claude.
     func askClaude(name: String) {
         DispatchQueue.global().async {
             let snap = loadSnapshot(knowledge: self.knowledge)
             var result: [String: Any] = ["name": name]
-            if let r = snap.reports.first(where: { $0["name"] as? String == name }), let claude = findClaude() {
-                let sample = (try? JSONSerialization.data(withJSONObject: Array((r["latest_rows"] as! [[String: Any]]).prefix(25)))).map { String(decoding: $0, as: UTF8.self).prefix(7000) } ?? ""
-                let prompt = """
-                You explain IT monitoring to the employee who uses this Mac. A device management or security tool runs this report and sends the result to their organization.
-                Be accurate and calm. Base every claim on the SQL and data. Plain words, no em dashes, under 200 words, Markdown bullets.
-                Cover: what it looks at, what it found on this Mac, why an organization runs it, and what it cannot see.
-
-                Report: \(r["title"]!) (\(r["interval"]!))
-                SQL:
-                \(r["query"]!)
-                Latest result sample: \(sample)
-                """
-                let p = Process()
-                p.executableURL = URL(fileURLWithPath: claude)
-                p.arguments = ["-p", "--model", "sonnet", "--output-format", "text"]
-                p.currentDirectoryURL = appSupportDir()
-                let inPipe = Pipe(), outPipe = Pipe(), errPipe = Pipe()
-                p.standardInput = inPipe; p.standardOutput = outPipe; p.standardError = errPipe
-                do {
-                    try p.run()
-                    inPipe.fileHandleForWriting.write(Data(prompt.utf8)); inPipe.fileHandleForWriting.closeFile()
-                    let out = String(decoding: outPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                    let err = String(decoding: errPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                    p.waitUntilExit()
-                    if p.terminationStatus == 0 { result["text"] = out } else { result["error"] = (err.isEmpty ? out : err).trimmingCharacters(in: .whitespacesAndNewlines) }
-                } catch { result["error"] = error.localizedDescription }
+            if let r = snap.reports.first(where: { $0["name"] as? String == name }) {
+                let a = askAI(reportPrompt(r))
+                result["provider"] = a.provider
+                if let t = a.text { result["text"] = t } else { result["error"] = a.error ?? "No answer." }
             } else {
-                result["error"] = "Claude Code is not installed."
+                result["error"] = "Report not found."
             }
             let d = try! JSONSerialization.data(withJSONObject: result)
             DispatchQueue.main.async { self.web.evaluateJavaScript("window.hub.aiResult(\(String(decoding: d, as: UTF8.self)))") }
