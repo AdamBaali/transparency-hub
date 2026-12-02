@@ -120,7 +120,7 @@
       "label": "Endpoint security (EDR and antivirus)",
       "blurb": "Detects and stops malware and attacks.",
       "use_cases": [
-        "Detect malware and suspicious behavior",
+        "Detect malware and suspicious behaviour",
         "Investigate security incidents",
         "Isolate a compromised Mac"
       ]

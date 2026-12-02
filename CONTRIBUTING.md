@@ -1,8 +1,8 @@
 # Contributing
 
-Thank you for helping. The most useful contributions are catalog entries and fixes to the osquery table guide.
+Thank you for helping. The most useful contributions are catalogue entries and fixes to the osquery table guide.
 
-## Catalog entries
+## Catalogue entries
 
 `catalog/agents.json` names tools. Detection works without it, so an entry only adds a name, a category, documented features, and notes.
 
@@ -56,18 +56,18 @@ scripts/notarize.sh
 
 | Path | What it is |
 | --- | --- |
-| `Sources/Evidence.swift` | Reads macOS evidence: signatures, extensions, profiles, security baseline, launchd, osquery |
-| `Sources/Agents.swift` | Groups evidence by vendor, applies the catalog, finds overlap |
+| `Sources/Evidence.swift` | Reads macOS evidence: code signatures, system extensions, configuration profiles, MDM enrolment, launchd, and osquery |
+| `Sources/Agents.swift` | Groups evidence by vendor, applies the catalogue, finds overlap |
 | `Sources/Core.swift` | osquery reports, on-demand queries, and the table guide |
-| `Sources/Models.swift`, `Sources/Store.swift`, `Sources/Views.swift` | Native SwiftUI & Swift Charts macOS interface |
+| `Sources/Models.swift`, `Sources/Store.swift`, `Sources/Views.swift` | Native SwiftUI & Swift Charts macOS interface, plus report export and redaction |
 | `Sources/AppleAI.swift` | Optional explanation with Apple's on-device model |
 | `Sources/CLI.swift`, `Sources/App.swift` | The `thub` CLI and AppKit host |
 | `Resources/` | App icon and Hardened Runtime entitlements |
-| `catalog/` | Tool catalog and osquery table guide |
+| `catalog/` | Tool catalogue and osquery table guide |
 | `demo/` | Made-up demo Mac for screenshots and tests |
 | `scripts/` | Packaging, notarisation, screenshot, and icon scripts |
 
-- Keep the code vendor neutral. Anything specific to a tool belongs in the catalog.
+- Keep the code vendor neutral. Anything specific to a tool belongs in the catalogue.
 - The app must stay read-only, and nothing may leave the Mac.
 
 ## Writing style

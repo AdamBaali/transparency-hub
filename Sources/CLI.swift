@@ -24,7 +24,7 @@ osquery (any tool that runs osquery):
 
 <name> matches the full name, the title, or a unique part of either.
 Add --redact to any command to replace this Mac's name, your name, and the serial number.
-Without root, thub reads the copy the app keeps. Run with sudo to read everything directly.
+Without sudo, thub reads everything macOS permits directly (including profiles) plus any osquery copy saved by the app.
 Exit codes: 0 ok, 1 usage error, 2 no data, 3 no or many matching reports.
 """
 

@@ -285,7 +285,7 @@
     "managed_policies": {
       "theme": "system",
       "level": "low",
-      "reads": "settings your organization pushes with configuration profiles",
+      "reads": "settings your organisation pushes with configuration profiles",
       "purpose": "Confirm company settings are applied",
       "cannot_see": "your files or activity"
     },
@@ -299,7 +299,7 @@
     "mdm": {
       "theme": "system",
       "level": "low",
-      "reads": "device management enrollment status",
+      "reads": "device management enrolment status",
       "purpose": "Confirm the Mac is managed and can receive settings",
       "cannot_see": "your files or activity"
     },

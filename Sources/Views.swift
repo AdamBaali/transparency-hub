@@ -258,7 +258,7 @@ private struct OverviewTabView: View {
                     }
                 }
 
-                Text("Capabilities come from macOS evidence. The catalog adds names and vendor-documented features apart.")
+                Text("Capabilities come from macOS evidence. The catalogue adds names and vendor-documented features apart.")
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -453,7 +453,7 @@ private struct ToolCardView: View {
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text("Not in the catalog. Found from its permissions only.")
+                    Text("Not in the catalogue. Found from its permissions only.")
                         .font(.callout)
                         .foregroundColor(.secondary)
                 }
@@ -474,7 +474,7 @@ private struct ToolCardView: View {
                     Divider()
                     if !tool.sources.isEmpty {
                         HStack(spacing: 6) {
-                            Text("Catalog sources:")
+                            Text("Catalogue sources:")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                             ForEach(tool.sources, id: \.self) { src in

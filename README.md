@@ -42,11 +42,11 @@ Download the latest release from [Releases](https://github.com/AdamBaali/transpa
 | Launch daemons | The tool runs as root from startup |
 | Running `osqueryd` processes | The tool can ask SQL questions about the Mac |
 
-Code signatures name each vendor and Team ID. A catalog of 44 common tools (`catalog/agents.json`) — EDRs, MDMs, osquery platforms, identity and network agents, DLP, digital experience tools such as Nexthink and Workspace ONE DEEM, and activity monitors — adds a product name, a category, and what the vendor documents, such as remote shells or query consoles. What was observed and what a vendor documents are always shown apart. When more than one tool can do the same thing, the hub highlights the overlap.
+Code signatures name each vendor and Team ID. A catalogue of 44 common tools (`catalog/agents.json`) — EDRs, MDMs, osquery platforms, identity and network agents, DLP, digital experience tools such as Nexthink and Workspace ONE DEEM, and activity monitors — adds a product name, a category, and what the vendor documents, such as remote shells or query consoles. What was observed and what a vendor documents are always shown apart. When more than one tool can do the same thing, the hub highlights the overlap.
 
 ## Simple and Detailed
 
-Simple mode answers "what can see me" in plain language. Detailed mode shows the exact macOS evidence behind every capability — system extensions, entitlements, configuration profiles, catalog sources, SQL, and logged results — plus **Reveal in Finder** and Markdown/JSON export.
+Simple mode answers "what can see me" in plain language. Detailed mode shows the exact macOS evidence behind every capability — system extensions, entitlements, configuration profiles, catalogue sources, SQL, and logged results — plus **Reveal in Finder** and Markdown/JSON export (with an option to hide personal details).
 
 ## osquery, whoever runs it
 
@@ -60,6 +60,7 @@ Transparency Hub finds every running osquery, reads its flags, and works out whi
 
 - **Read-only & local:** Changes no tool, setting, or file, and sends nothing off the Mac.
 - **No password prompt on launch:** Standard (non-admin) users see tools, capabilities, configuration profiles, and MDM enrolment immediately. Only root-protected osquery schedules and snapshot logs require elevation, available on demand via **Unlock osquery**.
+- **Privacy-safe sharing:** **Export › Hide Personal Details** (and `thub ... --redact`) replaces the Mac's name, your name, and the serial number locally before sharing a report.
 - **Optional on-device AI:** On Macs with Apple Intelligence, a button can ask Apple's on-device model for a longer explanation of a report.
 
 ## CLI
@@ -91,7 +92,6 @@ Without `sudo`, `thub` reads everything macOS permits directly (including config
 - [See which IT scripts and checks ran on my Mac](https://github.com/AdamBaali/transparency-hub/issues/1)
 - [See osquery reports without an admin password](https://github.com/AdamBaali/transparency-hub/issues/2)
 - [Show what changed since the last scan](https://github.com/AdamBaali/transparency-hub/issues/3)
-- [Export a report without personal details](https://github.com/AdamBaali/transparency-hub/issues/4)
 - [Add more tools to the catalogue](https://github.com/AdamBaali/transparency-hub/issues/5) (good first issue)
 - [Signed release and Homebrew Cask](https://github.com/AdamBaali/transparency-hub/issues/6)
 

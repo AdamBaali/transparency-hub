@@ -54,7 +54,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$BUILD</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-  <key>NSHumanReadableCopyright</key><string>MIT License. Transparency Hub contributors.</string>
+  <key>NSHumanReadableCopyright</key><string>MIT Licence. Transparency Hub contributors.</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>Transparency Hub uses administrator authentication only when you choose to unlock root-protected osquery schedules and logs.</string>
 </dict></plist>

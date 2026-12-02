@@ -3,7 +3,7 @@ import Cocoa
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     let store = HubStore()
     var window: NSWindow!
 
@@ -108,6 +108,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         expJSON.target = self
         let copyMD = fileMenu.addItem(withTitle: "Copy Markdown Summary", action: #selector(copyMarkdownAction(_:)), keyEquivalent: "")
         copyMD.target = self
+        fileMenu.addItem(.separator())
+        let hideItem = fileMenu.addItem(withTitle: "Hide Personal Details", action: #selector(toggleHidePersonalDetailsAction(_:)), keyEquivalent: "")
+        hideItem.target = self
         fileMenuItem.submenu = fileMenu
         mainMenu.addItem(fileMenuItem)
 
@@ -153,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // Window menu
         let windowMenuItem = NSMenuItem()
         let windowMenu = NSMenu(title: "Window")
-        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(withTitle: "Minimise", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windowMenu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         windowMenuItem.submenu = windowMenu
@@ -194,6 +197,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func exportMarkdownAction(_ sender: Any?) { store.exportMarkdown() }
     @objc private func exportJSONAction(_ sender: Any?) { store.exportJSON() }
     @objc private func copyMarkdownAction(_ sender: Any?) { store.copyMarkdownSummary() }
+    @objc private func toggleHidePersonalDetailsAction(_ sender: Any?) { store.hidePersonalDetails.toggle() }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(toggleHidePersonalDetailsAction(_:)):
+            menuItem.state = store.hidePersonalDetails ? .on : .off
+            return true
+        case #selector(exportMarkdownAction(_:)),
+             #selector(exportJSONAction(_:)),
+             #selector(copyMarkdownAction(_:)):
+            return store.data != nil
+        case #selector(unlockOsqueryAction(_:)):
+            return store.needsAdminForOsquery && store.collectorStatus != .prompting
+        default:
+            return true
+        }
+    }
 
     // MARK: - Screenshot Automation
 
