@@ -42,7 +42,7 @@ Download the latest release from [Releases](https://github.com/AdamBaali/transpa
 | Launch daemons | The tool runs as root from startup |
 | Running `osqueryd` processes | The tool can ask SQL questions about the Mac |
 
-Code signatures name each vendor and Team ID. A catalog of 43 common tools (`catalog/agents.json`) adds a product name, a category, and what the vendor documents, such as remote shells or query consoles. What was observed and what a vendor documents are always shown apart. When more than one tool can do the same thing, the hub highlights the overlap.
+Code signatures name each vendor and Team ID. A catalog of 44 common tools (`catalog/agents.json`) — EDRs, MDMs, osquery platforms, identity and network agents, DLP, digital experience tools such as Nexthink and Workspace ONE DEEM, and activity monitors — adds a product name, a category, and what the vendor documents, such as remote shells or query consoles. What was observed and what a vendor documents are always shown apart. When more than one tool can do the same thing, the hub highlights the overlap.
 
 ## Simple and Detailed
 
@@ -82,6 +82,12 @@ Without `sudo`, `thub` reads everything macOS permits directly (including config
 - An entitlement means a tool is allowed to use Endpoint Security or network extensions. It does not prove what the tool collects.
 - Tools that do not use osquery do not reveal their queries. The hub shows what they can access, not what they collect.
 - On-demand queries appear only when osquery logs them: by default only failures, unless `distributed_loginfo` is on.
+- MDM and RMM scripts and custom attributes (Jamf Extension Attributes, Intune custom attributes, Workspace ONE sensors, Nexthink Remote Actions, and similar) are not shown yet. Local logs usually prove only *that* they ran; the script itself is typically deleted after running or kept on the server. See [#1](https://github.com/AdamBaali/transparency-hub/issues/1).
+
+## Roadmap
+
+- [Vendor-neutral collector for management scripts and custom attributes](https://github.com/AdamBaali/transparency-hub/issues/1) — what ran, when, and an optional IT-published manifest saying what each check collects.
+- [High-impact improvements](https://github.com/AdamBaali/transparency-hub/issues/2) — an MDM-deployable read-only collector so standard users never see a password prompt, a "What changed?" timeline, a wider catalogue, redacted exports for Works Councils, and a signed and notarised release with a Homebrew Cask.
 
 ## Contributing
 
