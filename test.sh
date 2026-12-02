@@ -82,10 +82,6 @@ THUB_HOME="$SRC/demo/home" "$BIN" report listening_ports --json \
   | python3 -c 'import json, sys; d = json.load(sys.stdin); assert d["title"] == "listening_ports" and d["rows"] == 3' \
   && ok "demo: thub report listening_ports --json" || bad "demo: thub report listening_ports failed"
 
-THUB_HOME="$SRC/demo/home" "$BIN" evidence \
-  | python3 -c 'import json, sys; d = json.load(sys.stdin); assert {"filevault", "sip", "gatekeeper", "firewall"}.issubset(d.get("security", {}))' \
-  && ok "demo: evidence includes security baseline" || bad "demo: evidence missing security baseline"
-
 echo "› exit codes & coverage regression check"
 rc=0; THUB_HOME="$SRC/demo/home" "$BIN" report does_not_exist >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 3 ] && ok "missing report exits 3" || bad "missing report exited $rc (expected 3)"

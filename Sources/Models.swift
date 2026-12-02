@@ -2,13 +2,6 @@
 import Foundation
 import SwiftUI
 
-enum ViewMode: String, CaseIterable, Identifiable {
-    case simple
-    case detailed
-    var id: String { rawValue }
-    var label: String { self == .simple ? "Simple" : "Detailed" }
-}
-
 enum SensitivityLevel: String, Comparable, Hashable, CaseIterable {
     case low, medium, high
 
@@ -40,48 +33,18 @@ enum SensitivityLevel: String, Comparable, Hashable, CaseIterable {
     init(_ raw: String) { self = SensitivityLevel(rawValue: raw.lowercased()) ?? .low }
 }
 
-enum SidebarItem: Hashable {
+enum HubTab: String, CaseIterable, Identifiable {
     case overview
-    case tools
-    case systemSecurity
-    case tool(String)
-    case osqueryReports
-    case osqueryInstances
+    case reports
+    var id: String { rawValue }
+    var label: String { self == .overview ? "Who can see this Mac" : "osquery reports" }
 }
 
-struct SecurityCheck: Hashable {
-    let enabled: Bool
-    let detail: String
-}
-
-struct SecurityPosture: Hashable {
-    let fileVault: SecurityCheck
-    let sip: SecurityCheck
-    let gatekeeper: SecurityCheck
-    let firewall: SecurityCheck
-    let mdmEnrolled: Bool
-    let depEnrolled: Bool
-    let userApproved: Bool
-    let mdmServer: String
-}
-
-struct ProfileItem: Identifiable, Hashable {
-    let id: String
-    let name: String
-    let identifier: String
-    let organisation: String
-    let scope: String
-    let payloadTypes: [String]
-    let tccCount: Int
-    let hasMDM: Bool
-    let hasSystemExtension: Bool
-    let hasWebFilter: Bool
-
-    func matches(_ query: String) -> Bool {
-        guard !query.isEmpty else { return true }
-        let hay = ([name, identifier, organisation, scope] + payloadTypes).joined(separator: " ").lowercased()
-        return hay.contains(query.lowercased())
-    }
+enum ViewMode: String, CaseIterable, Identifiable {
+    case simple
+    case detailed
+    var id: String { rawValue }
+    var label: String { self == .simple ? "Simple" : "Detailed" }
 }
 
 struct CapabilityDef: Identifiable, Hashable {
@@ -117,6 +80,11 @@ struct AgentTool: Identifiable, Hashable {
 
     var highestLevel: SensitivityLevel {
         capabilities.map(\.level).max() ?? .low
+    }
+
+    var shortCapabilitiesSummary: String {
+        let labels = capabilities.filter { $0.id != "other_permission" }.prefix(4).map(\.label)
+        return labels.isEmpty ? categoryLabel : labels.joined(separator: " · ")
     }
 
     var symbolName: String {
@@ -302,8 +270,6 @@ struct ReportsSummary {
 
 struct HubData {
     let agents: AgentsSection
-    let security: SecurityPosture
-    let profiles: [ProfileItem]
     let instances: [OsqueryInstanceInfo]
     let summary: ReportsSummary
     let reports: [ReportItem]
@@ -377,47 +343,6 @@ struct HubData {
             capabilityOrder: (aRaw["capability_order"] as? [String]) ?? [],
             capabilities: capsMap
         )
-
-        // Security posture & MDM
-        let secRaw = payload["security"] as? [String: Any] ?? [:]
-        func check(_ key: String) -> SecurityCheck {
-            let d = secRaw[key] as? [String: Any] ?? [:]
-            return SecurityCheck(enabled: d["enabled"] as? Bool ?? false, detail: str(d["detail"]))
-        }
-        let mdmRaw = payload["mdm"] as? [String: Any] ?? [:]
-        self.security = SecurityPosture(
-            fileVault: check("filevault"),
-            sip: check("sip"),
-            gatekeeper: check("gatekeeper"),
-            firewall: check("firewall"),
-            mdmEnrolled: mdmRaw["mdm"] as? Bool ?? false,
-            depEnrolled: mdmRaw["dep"] as? Bool ?? false,
-            userApproved: mdmRaw["user_approved"] as? Bool ?? false,
-            mdmServer: str(mdmRaw["server"])
-        )
-
-        // Configuration profiles
-        let rawProfiles = (payload["profiles"] as? [[String: Any]]) ?? []
-        self.profiles = rawProfiles.enumerated().map { idx, p in
-            let types = (p["payload_types"] as? [String]) ?? []
-            let ident = str(p["identifier"])
-            let display = str(p["name"]).isEmpty ? ident : str(p["name"])
-            let tcc = (p["tcc"] as? [[String: Any]]) ?? []
-            let sysext = (p["system_extension_teams"] as? [String]) ?? []
-            let filters = (p["content_filters"] as? [String]) ?? []
-            return ProfileItem(
-                id: "\(idx):\(ident)",
-                name: display,
-                identifier: ident,
-                organisation: str(p["organization"]),
-                scope: str(p["scope"]),
-                payloadTypes: types,
-                tccCount: tcc.count,
-                hasMDM: types.contains("com.apple.mdm"),
-                hasSystemExtension: !sysext.isEmpty || types.contains("com.apple.system-extension-policy"),
-                hasWebFilter: !filters.isEmpty || types.contains("com.apple.webcontent-filter")
-            )
-        }
 
         // Instances
         self.instances = ((payload["instances"] as? [[String: Any]]) ?? []).map { i in
@@ -594,15 +519,6 @@ extension HubData {
             "- **Generated:** \(formattedDate(Int(Date().timeIntervalSince1970)))",
             "- **Monitoring or management tools found:** \(agents.monitoringCount)",
             "- **Scheduled osquery reports:** \(summary.reportsScheduled) (~\(summary.runsPerDay) runs/day)",
-            "",
-            "## System Security Baseline",
-            "",
-            "- **FileVault:** \(security.fileVault.enabled ? "Enabled" : "Not enabled") (\(security.fileVault.detail.isEmpty ? "unknown" : security.fileVault.detail))",
-            "- **System Integrity Protection:** \(security.sip.enabled ? "Enabled" : "Not enabled") (\(security.sip.detail.isEmpty ? "unknown" : security.sip.detail))",
-            "- **Gatekeeper:** \(security.gatekeeper.enabled ? "Enabled" : "Not enabled") (\(security.gatekeeper.detail.isEmpty ? "unknown" : security.gatekeeper.detail))",
-            "- **Application Firewall:** \(security.firewall.enabled ? "Enabled" : "Not enabled") (\(security.firewall.detail.isEmpty ? "unknown" : security.firewall.detail))",
-            "- **MDM Enrolment:** \(security.mdmEnrolled ? "Enrolled" + (security.mdmServer.isEmpty ? "" : " (\(security.mdmServer))") : "Not enrolled")",
-            "- **Installed Configuration Profiles:** \(profiles.count)",
             "",
             "## Tools on This Mac",
             "",

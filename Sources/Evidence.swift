@@ -306,37 +306,6 @@ func installedApps() -> [[String: Any]] {
     return out
 }
 
-// MARK: - System security baseline
-
-private func runStatus(_ exe: String, _ args: [String]) -> String {
-    let p = Process()
-    p.executableURL = URL(fileURLWithPath: exe)
-    p.arguments = args
-    let out = Pipe(), err = Pipe()
-    p.standardOutput = out
-    p.standardError = err
-    guard (try? p.run()) != nil else { return "" }
-    let outStr = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-    let errStr = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-    p.waitUntilExit()
-    return outStr.isEmpty ? errStr : outStr
-}
-
-func systemSecurityStatus() -> [String: Any] {
-    let fv = runStatus("/usr/bin/fdesetup", ["status"])
-    let sip = runStatus("/usr/bin/csrutil", ["status"])
-    let gk = runStatus("/usr/sbin/spctl", ["--status"])
-    let fw = runStatus("/usr/libexec/ApplicationFirewall/socketfilterfw", ["--getglobalstate"])
-    return [
-        "filevault": ["enabled": fv.contains("FileVault is On"), "detail": fv],
-        "sip": ["enabled": sip.lowercased().contains("enabled"), "detail": sip],
-        "gatekeeper": ["enabled": gk.lowercased().contains("assessments enabled"), "detail": gk],
-        "firewall": ["enabled": fw.lowercased().contains("enabled") || fw.contains("State = 1") || fw.contains("State = 2"), "detail": fw],
-    ]
-}
-
 // MARK: - All evidence
 
 func collectEvidence() -> [String: Any] {
@@ -356,7 +325,6 @@ func collectEvidence() -> [String: Any] {
         "collected_at": Int(Date().timeIntervalSince1970),
         "as_root": getuid() == 0,
         "profiles_readable": profilesReadable,
-        "security": systemSecurityStatus(),
         "system_extensions": systemExtensions(),
         "launch_items": launchItems(),
         "running": running,

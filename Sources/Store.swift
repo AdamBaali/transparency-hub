@@ -21,18 +21,17 @@ final class HubStore: ObservableObject {
     @Published var data: HubData?
     @Published var isLoading = true
     @Published var isRefreshing = false
+    @Published var tab: HubTab = .overview
     @Published var mode: ViewMode {
         didSet { UserDefaults.standard.set(mode.rawValue, forKey: "mode") }
     }
-    @Published var selection: SidebarItem = .overview
+    @Published var expandedSimpleReportID: String?
+    @Published var showOtherSoftware = false
     @Published var selectedReportID: String?
     @Published var searchText = ""
     @Published var collectorStatus: CollectorStatus = .idle
     @Published var collectorMessage = ""
     @Published var bannerDismissed = false
-    @Published var showOtherSoftware = false
-    @Published var expandedSimpleReportID: String?
-    @Published var showRawPayload = false
     @Published var aiStates: [String: AIExplanationState] = [:]
 
     private let knowledge = Knowledge.load()
@@ -92,9 +91,8 @@ final class HubStore: ObservableObject {
                 guard let self else { return }
                 if self.data?.fingerprint != parsed.fingerprint {
                     self.data = parsed
-                    if let first = parsed.reports.first(where: { $0.scheduled }) ?? parsed.reports.first,
-                       self.selectedReportID == nil {
-                        self.selectedReportID = first.id
+                    if self.tab == .reports && self.data?.reports.isEmpty == true && self.data?.instances.isEmpty == true {
+                        self.tab = .overview
                     }
                 }
                 self.isLoading = false

@@ -7,7 +7,7 @@
 - **Local and free.** Explanations come from bundled guides, not AI. An optional button asks Apple Intelligence's on-device model for a longer answer, only when the user clicks it and only on Macs where Apple Intelligence is on. Nothing leaves the Mac.
 - **Simple first.** One sentence per tool and per query, with evidence one click away.
 - **Native macOS app.** Built with SwiftUI, AppKit, and Swift Charts following Apple Human Interface Guidelines — no embedded browser or local web server.
-- **Works without admin.** Standard users see tools, capabilities, configuration profiles (via System Profiler), and MDM enrolment with zero password prompts. Elevation is strictly optional for root-protected osquery schedules and snapshot logs, and the collector exits with the app.
+- **Works without admin.** Standard users see tools, capabilities, profile privacy grants (via System Profiler), and MDM enrolment with zero password prompts. Elevation is strictly optional for root-protected osquery schedules and snapshot logs, and the collector exits with the app.
 
 ## Capability levels
 

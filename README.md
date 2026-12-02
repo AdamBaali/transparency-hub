@@ -13,13 +13,13 @@
   <img src="https://img.shields.io/badge/licence-MIT-lightgrey" alt="MIT Licence">
 </p>
 
-<p align="center"><img src="docs/screenshots/native-overview.png" width="880" alt="Transparency Hub overview showing monitoring tools, capability matrix, and overlap"></p>
+<p align="center"><img src="docs/screenshots/native-overview.png" width="880" alt="Overview: five tools found on a Mac, capability matrix, and where they overlap"></p>
 
 > Screenshots use the made-up demo Mac in `demo/`, not a real device.
 
 ## Why
 
-Work Macs often run several agents at once: an EDR, an MDM, an identity agent, a network client, and an osquery tool. People who use the Mac rarely see what any of them can actually do, so they assume the worst.
+Work Macs often run several agents at once: an EDR, an MDM, an identity agent, a network client, and an osquery tool. Each vendor describes itself. People who use the Mac rarely see what any of them can actually do, so they assume the worst.
 
 Transparency Hub asks macOS instead. It is a native SwiftUI app, read-only, runs entirely on the Mac, opens without an administrator password prompt, and works for any vendor — including tools it has never heard of.
 
@@ -31,33 +31,35 @@ Download the latest release from [Releases](https://github.com/AdamBaali/transpa
 - **App archive (`TransparencyHub-*.zip`)** — Unzip and drag `Transparency Hub.app` to `/Applications`.
 - **Checksums (`SHA256SUMS.txt`)** — Verify downloads with `shasum -a 256 -c SHA256SUMS.txt`.
 
-## What it shows
+## What it finds
 
 | Evidence macOS records | What it means |
 | --- | --- |
-| Endpoint Security extensions & entitlements | Can see every program that starts and files that change |
-| Network extensions & entitlements | Can see, filter, or route network traffic |
-| Configuration profile privacy grants | Full Disk Access, Input Monitoring, Screen Recording, Accessibility, and more |
-| MDM enrolment & installed profiles | Can install apps and settings, lock, or erase the Mac |
-| System security baseline | FileVault, System Integrity Protection, Gatekeeper, and Application Firewall status |
-| Launch daemons | Runs as root from startup |
-| Running `osqueryd` processes | Can ask SQL questions about the Mac |
+| Endpoint Security system extensions and entitlements | The tool can see every program that starts and files that change |
+| Network extensions and entitlements | The tool can see, filter, or route network traffic |
+| Privacy permissions granted by configuration profiles | Full Disk Access, Input Monitoring, Screen Recording, Accessibility, and more |
+| MDM enrolment | The server can install apps and settings, lock, or erase the Mac |
+| Launch daemons | The tool runs as root from startup |
+| Running `osqueryd` processes | The tool can ask SQL questions about the Mac |
 
-- **Vendor-neutral detection:** Code signatures name each vendor and Team ID. A catalog of 43 common tools (`catalog/agents.json`) adds product names, categories, and vendor-documented features — always shown separately from observed OS evidence, with overlaps highlighted.
-- **Simple & Detailed views:** Switch between plain-language summaries and full entitlement, profile, and SQL evidence.
-- **System Security & Profiles:** Inspect FileVault, SIP, Gatekeeper, Firewall, MDM enrolment, and installed profiles with one-click shortcuts into System Settings.
-- **Native macOS tools:** Real app icons, **Reveal in Finder** for installed binaries, and Markdown or JSON report export.
+Code signatures name each vendor and Team ID. A catalog of 43 common tools (`catalog/agents.json`) adds a product name, a category, and what the vendor documents, such as remote shells or query consoles. What was observed and what a vendor documents are always shown apart. When more than one tool can do the same thing, the hub highlights the overlap.
+
+## Simple and Detailed
+
+Simple mode answers "what can see me" in plain language. Detailed mode shows the exact macOS evidence behind every capability — system extensions, entitlements, configuration profiles, catalog sources, SQL, and logged results — plus **Reveal in Finder** and Markdown/JSON export.
 
 ## osquery, whoever runs it
 
-Transparency Hub finds every running osquery, reads its flags, and works out which product launched it. For each scheduled query it shows how often it runs, its sensitivity level, the exact result logged, row-count history with Swift Charts, and a plain-language explanation from a built-in guide to 74 osquery tables. It also parses osquery status logs for on-demand queries and labels tools that keep no results on disk.
+Transparency Hub finds every running osquery, reads its flags, and works out which product launched it. For each scheduled query it shows how often it runs, its sensitivity level, the exact result it sent, row-count history with Swift Charts, and a plain-language explanation written from a guide to 74 osquery tables. It also reads osquery's status logs for on-demand queries and labels tools that keep no results on disk.
 
-<p align="center"><img src="docs/screenshots/native-report-detail.png" width="880" alt="Detailed osquery report showing run history chart, plain-language explanation, results table, and SQL"></p>
+<p align="center"><img src="docs/screenshots/native-osquery.png" width="880" alt="osquery reports summary with Swift Charts sensitivity bar and grouped queries"></p>
+
+<p align="center"><img src="docs/screenshots/native-report-detail.png" width="880" alt="Detailed osquery report: plain-language explanation, run history chart, result table, and SQL"></p>
 
 ## Privacy and permissions
 
 - **Read-only & local:** Changes no tool, setting, or file, and sends nothing off the Mac.
-- **No password prompt on launch:** Standard (non-admin) users see tools, capabilities, MDM enrolment, system security, and configuration profiles immediately. Only root-protected osquery schedules and snapshot logs require elevation, available on demand via **Unlock osquery**.
+- **No password prompt on launch:** Standard (non-admin) users see tools, capabilities, configuration profiles, and MDM enrolment immediately. Only root-protected osquery schedules and snapshot logs require elevation, available on demand via **Unlock osquery**.
 - **Optional on-device AI:** On Macs with Apple Intelligence, a button can ask Apple's on-device model for a longer explanation of a report.
 
 ## CLI
@@ -76,10 +78,10 @@ Without `sudo`, `thub` reads everything macOS permits directly (including config
 
 ## Limits
 
-- Privacy permissions granted manually in System Settings live in a TCC database protected even from root, so only profile-granted permissions are shown.
-- An entitlement shows what a tool is allowed to use, not what it actually collects.
-- Tools that do not use osquery do not reveal their queries.
-- On-demand queries appear only when osquery logs them (failures by default, or all queries when `distributed_loginfo` is enabled).
+- Privacy permissions you granted yourself in System Settings live in a TCC database macOS protects even from root, so the hub shows only permissions granted by profiles.
+- An entitlement means a tool is allowed to use Endpoint Security or network extensions. It does not prove what the tool collects.
+- Tools that do not use osquery do not reveal their queries. The hub shows what they can access, not what they collect.
+- On-demand queries appear only when osquery logs them: by default only failures, unless `distributed_loginfo` is on.
 
 ## Contributing
 

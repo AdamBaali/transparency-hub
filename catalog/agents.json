@@ -1257,6 +1257,38 @@
       "documented": [
         "System metrics and log collection"
       ]
+    },
+    {
+      "id": "nexthink",
+      "name": "Nexthink Collector",
+      "category": "experience",
+      "match": {
+        "team_ids": [
+          "PDEKAZ43QL"
+        ],
+        "bundle_prefixes": [
+          "com.nexthink."
+        ],
+        "labels": [
+          "com.nexthink."
+        ],
+        "paths": [
+          "/Library/Application Support/Nexthink/"
+        ],
+        "names": [
+          "Nexthink"
+        ]
+      },
+      "documented": [
+        "Tracks app use, crashes, performance, and network connections",
+        "Remote Actions: runs IT scripts on this Mac on a schedule or on demand",
+        "Engage: shows surveys and notifications to the user",
+        "Uses an Endpoint Security system extension and Full Disk Access when granted by MDM"
+      ],
+      "sources": [
+        "https://docs.nexthink.com (Collector for macOS installation and MDM deployment)",
+        "Secondary source: Team ID from vendor MDM/PPPC guidance, not yet confirmed from a code signature on a Mac"
+      ]
     }
   ]
 }

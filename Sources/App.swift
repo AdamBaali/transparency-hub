@@ -13,8 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let screenshotDir = ProcessInfo.processInfo.environment["THUB_SCREENSHOT_DIR"]
         let hosting = NSHostingController(rootView: ContentView(store: store))
         let screenFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 860)
-        let w = screenshotDir != nil ? 1240.0 : min(1200, screenFrame.width * 0.85)
-        let h = screenshotDir != nil ? 820.0 : min(800, screenFrame.height * 0.85)
+        let w = screenshotDir != nil ? 1180.0 : min(1140, screenFrame.width * 0.85)
+        let h = screenshotDir != nil ? 800.0 : min(780, screenFrame.height * 0.85)
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: w, height: h),
@@ -138,8 +138,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let detailedItem = viewMenu.addItem(withTitle: "Detailed View", action: #selector(detailedModeAction(_:)), keyEquivalent: "2")
         detailedItem.target = self
         viewMenu.addItem(.separator())
-        let sidebarItem = viewMenu.addItem(withTitle: "Toggle Sidebar", action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s")
-        sidebarItem.keyEquivalentModifierMask = [.command, .option]
+        let overviewTabItem = viewMenu.addItem(withTitle: "Who Can See This Mac", action: #selector(overviewTabAction(_:)), keyEquivalent: "1")
+        overviewTabItem.keyEquivalentModifierMask = [.command, .option]
+        overviewTabItem.target = self
+        let reportsTabItem = viewMenu.addItem(withTitle: "osquery Reports", action: #selector(reportsTabAction(_:)), keyEquivalent: "2")
+        reportsTabItem.keyEquivalentModifierMask = [.command, .option]
+        reportsTabItem.target = self
         viewMenu.addItem(.separator())
         let unlockItem = viewMenu.addItem(withTitle: "Unlock osquery Reports…", action: #selector(unlockOsqueryAction(_:)), keyEquivalent: "")
         unlockItem.target = self
@@ -184,6 +188,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func refreshAction(_ sender: Any?) { store.refresh(userInitiated: true) }
     @objc private func simpleModeAction(_ sender: Any?) { store.mode = .simple }
     @objc private func detailedModeAction(_ sender: Any?) { store.mode = .detailed }
+    @objc private func overviewTabAction(_ sender: Any?) { store.tab = .overview }
+    @objc private func reportsTabAction(_ sender: Any?) { store.tab = .reports }
     @objc private func unlockOsqueryAction(_ sender: Any?) { store.unlockOsqueryAsAdmin() }
     @objc private func exportMarkdownAction(_ sender: Any?) { store.exportMarkdown() }
     @objc private func exportJSONAction(_ sender: Any?) { store.exportJSON() }
@@ -204,13 +210,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
             let listeningID = self.store.data?.reports.first(where: { $0.title == "listening_ports" })?.id
                 ?? self.store.data?.reports.first?.id
-            let shots: [(String, SidebarItem, ViewMode, String?)] = [
+            let shots: [(String, HubTab, ViewMode, String?)] = [
                 ("native-overview.png", .overview, .simple, nil),
-                ("native-report-detail.png", .osqueryReports, .detailed, listeningID),
+                ("native-osquery.png", .reports, .simple, nil),
+                ("native-report-detail.png", .reports, .detailed, listeningID),
             ]
 
-            for (filename, item, mode, reportID) in shots {
-                self.store.selection = item
+            for (filename, tab, mode, reportID) in shots {
+                self.store.tab = tab
                 self.store.mode = mode
                 if let reportID { self.store.selectedReportID = reportID }
                 try? await Task.sleep(nanoseconds: 700_000_000)

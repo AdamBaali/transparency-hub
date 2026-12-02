@@ -582,17 +582,13 @@ func summarize(_ snap: Snapshot, knowledge: Knowledge) -> [String: Any] {
     ]
 }
 
-/// Everything the page needs. The app sends it over the bridge; `thub ui-data` prints it.
+/// Everything the app needs; `thub ui-data` prints the same JSON payload.
 func uiPayload(knowledge: Knowledge, mode: String) -> [String: Any] {
     let catalog = Catalog.load()
     let snap = loadSnapshot(knowledge: knowledge, catalog: catalog)
-    let ev = loadEvidence()
     return [
-        "agents": buildAgents(ev, catalog: catalog),
+        "agents": buildAgents(loadEvidence(), catalog: catalog),
         "categories": catalog.categories,
-        "security": ev["security"] ?? [:],
-        "profiles": ev["profiles"] ?? [],
-        "mdm": ev["mdm"] ?? [:],
         "instances": snap.instances,
         "summary": summarize(snap, knowledge: knowledge),
         "reports": snap.reports,
