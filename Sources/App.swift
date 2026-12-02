@@ -205,11 +205,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let listeningID = self.store.data?.reports.first(where: { $0.title == "listening_ports" })?.id
                 ?? self.store.data?.reports.first?.id
             let shots: [(String, SidebarItem, ViewMode, String?)] = [
-                ("overview.png", .overview, .simple, nil),
-                ("overview-evidence.png", .tool("tool:osquery"), .detailed, nil),
-                ("system-security.png", .systemSecurity, .simple, nil),
-                ("osquery-reports.png", .osqueryReports, .simple, nil),
-                ("report-detail.png", .osqueryReports, .detailed, listeningID),
+                ("native-overview.png", .overview, .simple, nil),
+                ("native-report-detail.png", .osqueryReports, .detailed, listeningID),
             ]
 
             for (filename, item, mode, reportID) in shots {
