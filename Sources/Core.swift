@@ -7,7 +7,9 @@ let schemaVersion = 1
 let logFiles = ["osqueryd.snapshots.log", "osqueryd.results.log"]
 
 func appSupportDir() -> URL {
-    FileManager.default.homeDirectoryForCurrentUser
+    // THUB_HOME points the app at another folder, such as the demo data used for screenshots.
+    if let h = ProcessInfo.processInfo.environment["THUB_HOME"] { return URL(fileURLWithPath: h) }
+    return FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/TransparencyHub")
 }
 func copyDir() -> URL { appSupportDir().appendingPathComponent("data") }

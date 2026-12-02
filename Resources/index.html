@@ -311,7 +311,6 @@ function detailReport(r) {
     <div class="chips">${chips.map(c => `<span class="chip">${esc(c)}</span>`).join("")}</div>${spark(r.history)}</div>
   <div class="card"><h2>In plain language</h2>
     <p>${esc(e.sentence)} ${esc(e.found)}</p>
-    ${p?.description ? `<div class="quote"><span class="faint">Your IT team's description:</span><br>${esc(p.description)}</div>` : ""}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 24px">
       <div><h3>Why your organization runs it</h3><ul class="plain">${e.purpose.map(x => `<li>${esc(x)}</li>`).join("") || "<li>Not in the guide.</li>"}</ul></div>
       <div><h3>What it cannot see</h3><ul class="plain">${e.cannot_see.map(x => `<li>${esc(x)}</li>`).join("") || "<li>Not in the guide.</li>"}</ul></div></div>
@@ -321,7 +320,7 @@ function detailReport(r) {
       <button class="btn ghost" id="aiBtn" ${ai?.pending ? "disabled" : ""}>${ai?.pending ? "Asking Apple Intelligence…" : "Explain with Apple Intelligence"}</button>
       <span class="faint"> Runs on this Mac with Apple Intelligence. Nothing leaves this Mac.</span></div>` : ""}
   </div>
-  <div class="card"><h2>Where this comes from</h2><p class="muted">The SQL and schedule come from the running osquery's own schedule table. The result is the exact line osquery wrote to its log and sent to ${esc(r.instance || "its server")}. Nothing here comes from the vendor or your organization's description of it.</p></div>
+  <div class="card"><h2>Where this comes from</h2><p class="muted">The SQL and schedule come from the running osquery's own schedule table. The result is the exact line osquery wrote to its log before sending it on. Nothing here comes from the vendor or your organization's description of it.</p></div>
   <div class="card"><h2>What it found on this Mac</h2><p class="muted">Latest result, ${when(r.last_result_at)}. ${plural(r.rows, "row")}.</p>${table(r.latest_rows)}
     ${r.added.length || r.removed.length ? `<h3>Changed since the run before</h3>
       ${r.added.length ? `<p class="ok">${plural(r.added.length, "row")} added</p>${table(r.added, 50)}` : ""}
