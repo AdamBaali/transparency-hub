@@ -509,10 +509,60 @@ func prettyJSON(_ raw: String) -> String {
     return raw
 }
 
-extension HubData {
-    func jsonReportData() -> Data? { rawJSON }
+// MARK: - Hiding personal details
 
-    func markdownReport() -> String {
+/// Replaces this Mac's name, the user's account and full name, and the serial number
+/// with placeholders, so a report can be shared safely.
+enum Redactor {
+    nonisolated(unsafe) static var enabled = false
+
+    static let replacements: [(String, String)] = {
+        var pairs: [(String, String)] = []
+        func add(_ value: String?, _ placeholder: String) {
+            guard let v = value?.trimmingCharacters(in: .whitespacesAndNewlines), v.count >= 3 else { return }
+            pairs.append((v, placeholder))
+        }
+        add(serialNumber(), "[serial number]")
+        add(Host.current().localizedName, "[Mac name]")
+        let host = ProcessInfo.processInfo.hostName
+        add(host, "[Mac name]")
+        if let short = host.split(separator: ".").first { add(String(short), "[Mac name]") }
+        add(NSFullUserName(), "[user]")
+        add(NSUserName(), "[user]")
+        // Longest first, so a full name is replaced before the short account name inside it.
+        return pairs.sorted { $0.0.count > $1.0.count }
+    }()
+
+    static func apply(_ text: String) -> String {
+        guard enabled else { return text }
+        return replacements.reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1, options: .caseInsensitive) }
+    }
+
+    static func serialNumber() -> String? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/ioreg")
+        p.arguments = ["-rd1", "-c", "IOPlatformExpertDevice"]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return nil }
+        let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        p.waitUntilExit()
+        guard let line = text.split(separator: "\n").first(where: { $0.contains("IOPlatformSerialNumber") }),
+              let value = line.split(separator: "\"").dropLast().last else { return nil }
+        return String(value)
+    }
+}
+
+extension HubData {
+    func jsonReportData() -> Data? {
+        guard Redactor.enabled else { return rawJSON }
+        return Data(Redactor.apply(String(decoding: rawJSON, as: UTF8.self)).utf8)
+    }
+
+    func markdownReport() -> String { Redactor.apply(plainMarkdownReport()) }
+
+    private func plainMarkdownReport() -> String {
         var lines: [String] = [
             "# Transparency Hub Report",
             "",

@@ -23,14 +23,20 @@ osquery (any tool that runs osquery):
   thub version [--json]              Print the version number
 
 <name> matches the full name, the title, or a unique part of either.
+Add --redact to any command to replace this Mac's name, your name, and the serial number.
 Without root, thub reads the copy the app keeps. Run with sudo to read everything directly.
 Exit codes: 0 ok, 1 usage error, 2 no data, 3 no or many matching reports.
 """
 
 func printJSON(_ obj: Any) {
     let d = try! JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-    FileHandle.standardOutput.write(d)
+    FileHandle.standardOutput.write(Data(Redactor.apply(String(decoding: d, as: UTF8.self)).utf8))
     print()
+}
+
+/// Every CLI line goes through here, so --redact covers all commands.
+fileprivate func print(_ items: Any..., separator: String = " ", terminator: String = "\n") {
+    Swift.print(Redactor.apply(items.map { "\($0)" }.joined(separator: separator)), terminator: terminator)
 }
 
 func fail(_ msg: String, _ code: Int32) -> Never {
@@ -77,6 +83,7 @@ func runCLI(_ args: [String]) -> Never {
     var rest = Array(args.dropFirst())
     let json = rest.contains("--json"); rest.removeAll { $0 == "--json" }
     let all = rest.contains("--all"); rest.removeAll { $0 == "--all" }
+    Redactor.enabled = rest.contains("--redact"); rest.removeAll { $0 == "--redact" }
     let cmd = rest.first ?? "help"
     let knowledge = Knowledge.load()
 

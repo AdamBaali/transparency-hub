@@ -91,6 +91,19 @@ mkdir -p "$EMPTY_HOME/data"
 rc=0; THUB_HOME="$EMPTY_HOME" "$BIN" summary >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] && ok "empty data exits 2" || bad "empty data exited $rc (expected 2)"
 
+# --redact hides the account name, Mac name, and serial number from live output
+REDACTED=$(THUB_HOME="$EMPTY_HOME" "$BIN" evidence --json --redact 2>/dev/null || true)
+SERIAL=$(ioreg -rd1 -c IOPlatformExpertDevice | awk -F'"' '/IOPlatformSerialNumber/ {print $4}')
+LEAK=""
+for v in "$(id -un)" "$(scutil --get ComputerName 2>/dev/null)" "$SERIAL"; do
+  [ ${#v} -ge 3 ] && printf '%s' "$REDACTED" | grep -qiF -- "$v" && LEAK="$LEAK $v"
+done
+if printf '%s' "$REDACTED" | python3 -c 'import json, sys; json.load(sys.stdin)' && [ -z "$LEAK" ]; then
+  ok "--redact output is valid JSON with no personal details"
+else
+  bad "--redact leaked:$LEAK"
+fi
+
 COV_HOME="$WORK/cov-home"
 mkdir -p "$COV_HOME/data/osquery/test000001"
 python3 - "$COV_HOME/data" <<'PY'

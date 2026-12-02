@@ -33,6 +33,9 @@ final class HubStore: ObservableObject {
     @Published var collectorMessage = ""
     @Published var bannerDismissed = false
     @Published var aiStates: [String: AIExplanationState] = [:]
+    @Published var hidePersonalDetails = false {
+        didSet { Redactor.enabled = hidePersonalDetails }
+    }
 
     private let knowledge = Knowledge.load()
     private var timer: Timer?

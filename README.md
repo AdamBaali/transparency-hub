@@ -74,6 +74,8 @@ thub ondemand
 thub --version
 ```
 
+Add `--redact` to any command, or turn on **Export › Hide Personal Details** in the app, to replace this Mac's name, your name, and the serial number before sharing a report.
+
 Without `sudo`, `thub` reads everything macOS permits directly (including configuration profiles via System Profiler) or any copy saved by **Unlock osquery**. Run with `sudo` to read root-only osquery schedules and snapshot logs from the terminal.
 
 ## Limits

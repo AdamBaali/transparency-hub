@@ -71,6 +71,9 @@ struct ContentView: View {
                     Button("Export JSON Report…") { store.exportJSON() }
                     Divider()
                     Button("Copy Markdown Summary") { store.copyMarkdownSummary() }
+                    Divider()
+                    Toggle("Hide Personal Details", isOn: $store.hidePersonalDetails)
+                        .help("Replace this Mac's name, your name, and the serial number in exports")
                 } label: {
                     Label("Export", systemImage: "square.and.arrow.up")
                 }
