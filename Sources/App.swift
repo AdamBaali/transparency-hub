@@ -1,113 +1,258 @@
-// The app window. The page talks to Swift over a WebKit message bridge, so
-// there is no local web server and no open port.
+// Native AppKit window and menu host for the SwiftUI Transparency Hub interface.
 import Cocoa
-import WebKit
+import SwiftUI
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    let store = HubStore()
     var window: NSWindow!
-    var web: WKWebView!
-    let knowledge = Knowledge.load()
-    var timer: Timer?
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        startCollector()
+        setupMainMenu()
 
-        let config = WKWebViewConfiguration()
-        config.userContentController.add(self, name: "hub")
-        web = WKWebView(frame: .zero, configuration: config)
-        web.navigationDelegate = self
+        let screenshotDir = ProcessInfo.processInfo.environment["THUB_SCREENSHOT_DIR"]
+        let hosting = NSHostingController(rootView: ContentView(store: store))
+        let screenFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 860)
+        let w = screenshotDir != nil ? 1240.0 : min(1200, screenFrame.width * 0.85)
+        let h = screenshotDir != nil ? 820.0 : min(800, screenFrame.height * 0.85)
 
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 820),
-                          styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
-                          backing: .buffered, defer: false)
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: w, height: h),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
         window.title = "Transparency Hub"
-        window.titlebarAppearsTransparent = true
-        window.minSize = NSSize(width: 720, height: 520)
-        window.contentView = web
-        window.center()
-        window.setFrameAutosaveName("main")
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-
-        let page = Bundle.main.url(forResource: "index", withExtension: "html")!
-        web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
-        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.push() }
+        window.toolbarStyle = .unified
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        window.minSize = NSSize(width: 820, height: 560)
+        window.contentViewController = hosting
+        window.delegate = self
+        if let screenshotDir {
+            window.appearance = NSAppearance(named: .aqua)
+            window.setFrame(NSRect(x: 80, y: 80, width: w, height: h), display: true)
+            window.center()
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            captureScreenshots(to: screenshotDir)
+        } else {
+            window.center()
+            window.setFrameAutosaveName("TransparencyHubMainWindow")
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            store.startTimer()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 
-    /// One admin prompt per launch. The collector exits when this app does.
-    func startCollector() {
-        let me = Bundle.main.executablePath!
-        let user = NSUserName()
-        let cmd = [me, "collect", "--out", copyDir().path, "--owner", user, "--loop", String(getpid())]
-            .map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
-        let shell = (cmd + " >/dev/null 2>&1 &").replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        let script = "do shell script \"\(shell)\" with administrator privileges with prompt \"Transparency Hub needs your password to read what monitoring tools are set up on this Mac. It only reads.\""
-        DispatchQueue.global().async {
-            var err: NSDictionary?
-            NSAppleScript(source: script)?.executeAndReturnError(&err)
-            // Give the first copy a moment, then show it.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.push() }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        return true
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if ProcessInfo.processInfo.environment["THUB_SCREENSHOT_DIR"] == nil,
+           !(window?.isMiniaturized ?? false) {
+            store.startTimer()
+            store.refresh(userInitiated: false)
         }
     }
 
-    func push() {
-        DispatchQueue.global().async {
-            let payload = uiPayload(knowledge: self.knowledge, mode: UserDefaults.standard.string(forKey: "mode") ?? "simple")
-            guard let d = try? JSONSerialization.data(withJSONObject: payload) else { return }
-            let js = "window.hub && window.hub.setData(\(String(decoding: d, as: UTF8.self)))"
-            DispatchQueue.main.async { self.web.evaluateJavaScript(js) }
+    func windowDidMiniaturize(_ notification: Notification) {
+        store.stopTimer()
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        if ProcessInfo.processInfo.environment["THUB_SCREENSHOT_DIR"] == nil {
+            store.startTimer()
+            store.refresh(userInitiated: false)
         }
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { push() }
-
-    // Links such as a report's GitHub source open in the default browser, not in this window.
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if let url = action.request.url, ["http", "https"].contains(url.scheme ?? "") {
-            NSWorkspace.shared.open(url)
-            decisionHandler(.cancel)
-        } else {
-            decisionHandler(.allow)
-        }
+    func windowWillClose(_ notification: Notification) {
+        store.stopTimer()
     }
 
-    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let m = message.body as? [String: Any], let type = m["type"] as? String else { return }
-        switch type {
-        case "mode": UserDefaults.standard.set(m["mode"] as? String, forKey: "mode")
-        case "refresh": push()
-        case "ai": explainWithAppleAI(name: m["name"] as? String ?? "")
-        default: break
-        }
+    // MARK: - Main Menu
+
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+
+        // App menu
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About Transparency Hub", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Transparency Hub", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let hideOthers = appMenu.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Transparency Hub", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        // File menu
+        let fileMenuItem = NSMenuItem()
+        let fileMenu = NSMenu(title: "File")
+        let expMD = fileMenu.addItem(withTitle: "Export Markdown Report…", action: #selector(exportMarkdownAction(_:)), keyEquivalent: "E")
+        expMD.keyEquivalentModifierMask = [.command, .shift]
+        expMD.target = self
+        let expJSON = fileMenu.addItem(withTitle: "Export JSON Report…", action: #selector(exportJSONAction(_:)), keyEquivalent: "")
+        expJSON.target = self
+        let copyMD = fileMenu.addItem(withTitle: "Copy Markdown Summary", action: #selector(copyMarkdownAction(_:)), keyEquivalent: "")
+        copyMD.target = self
+        fileMenuItem.submenu = fileMenu
+        mainMenu.addItem(fileMenuItem)
+
+        // Edit menu
+        let editMenuItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Undo", action: NSSelectorFromString("undo:"), keyEquivalent: "z")
+        editMenu.addItem(withTitle: "Redo", action: NSSelectorFromString("redo:"), keyEquivalent: "Z")
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(.separator())
+        let findItem = editMenu.addItem(withTitle: "Find…", action: #selector(focusSearchAction(_:)), keyEquivalent: "f")
+        findItem.target = self
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
+
+        // View menu
+        let viewMenuItem = NSMenuItem()
+        let viewMenu = NSMenu(title: "View")
+        let refreshItem = viewMenu.addItem(withTitle: "Refresh", action: #selector(refreshAction(_:)), keyEquivalent: "r")
+        refreshItem.target = self
+        viewMenu.addItem(.separator())
+        let simpleItem = viewMenu.addItem(withTitle: "Simple View", action: #selector(simpleModeAction(_:)), keyEquivalent: "1")
+        simpleItem.target = self
+        let detailedItem = viewMenu.addItem(withTitle: "Detailed View", action: #selector(detailedModeAction(_:)), keyEquivalent: "2")
+        detailedItem.target = self
+        viewMenu.addItem(.separator())
+        let sidebarItem = viewMenu.addItem(withTitle: "Toggle Sidebar", action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s")
+        sidebarItem.keyEquivalentModifierMask = [.command, .option]
+        viewMenu.addItem(.separator())
+        let unlockItem = viewMenu.addItem(withTitle: "Unlock osquery Reports…", action: #selector(unlockOsqueryAction(_:)), keyEquivalent: "")
+        unlockItem.target = self
+        viewMenuItem.submenu = viewMenu
+        mainMenu.addItem(viewMenuItem)
+
+        // Window menu
+        let windowMenuItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowMenuItem.submenu = windowMenu
+        mainMenu.addItem(windowMenuItem)
+
+        NSApp.mainMenu = mainMenu
+        NSApp.windowsMenu = windowMenu
     }
 
-    /// Optional. Runs only when the user clicks, with Apple's on-device model.
-    func explainWithAppleAI(name: String) {
-        Task.detached {
-            let snap = loadSnapshot(knowledge: self.knowledge)
-            var result: [String: Any] = ["name": name]
-            if let r = snap.reports.first(where: { $0["name"] as? String == name }) {
-                let rows = Array(((r["latest_rows"] as? [[String: Any]]) ?? []).prefix(25))
-                let sample = (try? JSONSerialization.data(withJSONObject: rows)).map { String(decoding: $0, as: UTF8.self).prefix(4000) } ?? ""
-                let prompt = "Cover what this report looks at, what it found on this Mac, why an organisation runs it, and what it cannot see.\n\nReport: \(str(r["title"])) (\(str(r["interval"])))\nSQL:\n\(str(r["query"]))\nLatest result sample: \(sample)"
-                let a = await askAppleAI(prompt)
-                if let t = a.text { result["text"] = t } else { result["error"] = a.error ?? "No answer." }
-            } else {
-                result["error"] = "Report not found."
+    @objc private func focusSearchAction(_ sender: Any?) {
+        if let items = window?.toolbar?.items {
+            for item in items {
+                if let searchItem = item as? NSSearchToolbarItem {
+                    searchItem.beginSearchInteraction()
+                    return
+                }
             }
-            let d = try! JSONSerialization.data(withJSONObject: result)
-            await MainActor.run { self.web.evaluateJavaScript("window.hub.aiResult(\(String(decoding: d, as: UTF8.self)))") }
+        }
+        func findSearchField(in view: NSView?) -> NSSearchField? {
+            guard let view else { return nil }
+            if let sf = view as? NSSearchField { return sf }
+            for sub in view.subviews {
+                if let hit = findSearchField(in: sub) { return hit }
+            }
+            return nil
+        }
+        if let sf = findSearchField(in: window?.contentView?.superview) {
+            window.makeFirstResponder(sf)
+        }
+    }
+
+    @objc private func refreshAction(_ sender: Any?) { store.refresh(userInitiated: true) }
+    @objc private func simpleModeAction(_ sender: Any?) { store.mode = .simple }
+    @objc private func detailedModeAction(_ sender: Any?) { store.mode = .detailed }
+    @objc private func unlockOsqueryAction(_ sender: Any?) { store.unlockOsqueryAsAdmin() }
+    @objc private func exportMarkdownAction(_ sender: Any?) { store.exportMarkdown() }
+    @objc private func exportJSONAction(_ sender: Any?) { store.exportJSON() }
+    @objc private func copyMarkdownAction(_ sender: Any?) { store.copyMarkdownSummary() }
+
+    // MARK: - Screenshot Automation
+
+    private func captureScreenshots(to dirPath: String) {
+        let outDir = URL(fileURLWithPath: dirPath)
+        try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            while self.store.data == nil {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+
+            let listeningID = self.store.data?.reports.first(where: { $0.title == "listening_ports" })?.id
+                ?? self.store.data?.reports.first?.id
+            let shots: [(String, SidebarItem, ViewMode, String?)] = [
+                ("overview.png", .overview, .simple, nil),
+                ("overview-evidence.png", .tool("tool:osquery"), .detailed, nil),
+                ("system-security.png", .systemSecurity, .simple, nil),
+                ("osquery-reports.png", .osqueryReports, .simple, nil),
+                ("report-detail.png", .osqueryReports, .detailed, listeningID),
+            ]
+
+            for (filename, item, mode, reportID) in shots {
+                self.store.selection = item
+                self.store.mode = mode
+                if let reportID { self.store.selectedReportID = reportID }
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                let outFile = outDir.appendingPathComponent(filename)
+                let sc = Process()
+                sc.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                sc.arguments = ["-l", String(self.window.windowNumber), "-o", "-x", outFile.path]
+                sc.standardOutput = FileHandle.nullDevice
+                sc.standardError = FileHandle.nullDevice
+                let capturedViaSC: Bool
+                if (try? sc.run()) != nil {
+                    sc.waitUntilExit()
+                    capturedViaSC = sc.terminationStatus == 0 && FileManager.default.fileExists(atPath: outFile.path)
+                } else {
+                    capturedViaSC = false
+                }
+                if !capturedViaSC, let view = self.window.contentView?.superview ?? self.window.contentView {
+                    view.layoutSubtreeIfNeeded()
+                    view.displayIfNeeded()
+                    if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                        view.cacheDisplay(in: view.bounds, to: rep)
+                        if let png = rep.representation(using: .png, properties: [:]) {
+                            try? png.write(to: outFile)
+                        }
+                    }
+                }
+            }
+            NSApp.terminate(nil)
         }
     }
 }
 
 func runApp() -> Never {
-    let app = NSApplication.shared
-    let delegate = AppDelegate()
-    app.delegate = delegate
-    app.setActivationPolicy(.regular)
-    app.run()
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.regular)
+        app.run()
+    }
     exit(0)
 }

@@ -130,46 +130,106 @@ func launchItems() -> [[String: Any]] {
     return out
 }
 
-// MARK: - Configuration profiles and MDM (root for full detail)
+// MARK: - Configuration profiles and MDM (works without root via system_profiler; root uses profiles CLI)
 
-func profilesEvidence() -> (profiles: [[String: Any]], mdmServer: String?) {
-    guard getuid() == 0 else { return ([], nil) }
-    let xml = run("/usr/bin/profiles", ["show", "-output", "stdout-xml"])
-    guard let root = try? PropertyListSerialization.propertyList(from: Data(xml.utf8), format: nil) as? [String: Any] else { return ([], nil) }
+private func extractProfilePayload(
+    type: String,
+    content: [String: Any],
+    item: [String: Any],
+    tcc: inout [[String: Any]],
+    mdmServer: inout String?,
+    sysextTeams: inout [String],
+    filters: inout [String]
+) {
+    switch type {
+    case "com.apple.TCC.configuration-profile-policy":
+        for (service, entries) in (content["Services"] as? [String: Any]) ?? [:] {
+            for e in (entries as? [[String: Any]]) ?? [] {
+                let allowed: Bool
+                if let b = e["Allowed"] as? Bool { allowed = b }
+                else if let i = e["Allowed"] as? Int { allowed = i != 0 }
+                else if let s = e["Allowed"] as? String {
+                    allowed = s == "1" || s.caseInsensitiveCompare("true") == .orderedSame || s.caseInsensitiveCompare("yes") == .orderedSame
+                } else if let auth = e["Authorization"] as? String {
+                    allowed = auth == "Allow" || auth == "AllowStandardUserToSetSystemService"
+                } else {
+                    allowed = false
+                }
+                let ident = str(e["Identifier"])
+                let identType = str(e["IdentifierType"]).isEmpty ? (ident.hasPrefix("/") ? "path" : "bundleID") : str(e["IdentifierType"])
+                tcc.append(["service": service, "identifier": ident, "identifier_type": identType, "allowed": allowed])
+            }
+        }
+    case "com.apple.mdm":
+        mdmServer = (content["ServerURL"] as? String) ?? (item["ServerURL"] as? String) ?? mdmServer
+    case "com.apple.system-extension-policy":
+        sysextTeams += (content["AllowedTeamIdentifiers"] as? [String]) ?? []
+        sysextTeams += ((content["AllowedSystemExtensions"] as? [String: Any]) ?? [:]).keys
+    case "com.apple.webcontent-filter":
+        filters.append(str(content["FilterDataProviderBundleIdentifier"] ?? content["PluginBundleID"]))
+    default:
+        break
+    }
+}
+
+func profilesEvidence() -> (profiles: [[String: Any]], mdmServer: String?, readable: Bool) {
+    if getuid() == 0 {
+        let xml = run("/usr/bin/profiles", ["show", "-output", "stdout-xml"])
+        guard let root = try? PropertyListSerialization.propertyList(from: Data(xml.utf8), format: nil) as? [String: Any] else {
+            return ([], nil, false)
+        }
+        var out: [[String: Any]] = []
+        var mdmServer: String?
+        for (scope, value) in root {
+            for p in (value as? [[String: Any]]) ?? [] {
+                var tcc: [[String: Any]] = [], payloadTypes: [String] = [], sysextTeams: [String] = [], filters: [String] = []
+                for item in (p["ProfileItems"] as? [[String: Any]]) ?? [] {
+                    let type = (item["PayloadType"] as? String) ?? ""
+                    payloadTypes.append(type)
+                    let content = item["PayloadContent"] as? [String: Any] ?? [:]
+                    extractProfilePayload(type: type, content: content, item: item,
+                                          tcc: &tcc, mdmServer: &mdmServer, sysextTeams: &sysextTeams, filters: &filters)
+                }
+                out.append(["scope": scope, "identifier": str(p["ProfileIdentifier"]), "name": str(p["ProfileDisplayName"]),
+                            "organization": str(p["ProfileOrganization"]), "payload_types": payloadTypes, "tcc": tcc,
+                            "system_extension_teams": sysextTeams, "content_filters": filters])
+            }
+        }
+        return (out, mdmServer, true)
+    }
+
+    // Standard users can read installed configuration profiles via system_profiler without admin privileges.
+    let jsonText = run("/usr/sbin/system_profiler", ["SPConfigurationProfileDataType", "-json"])
+    guard let root = (try? JSONSerialization.jsonObject(with: Data(jsonText.utf8))) as? [String: Any],
+          let groups = root["SPConfigurationProfileDataType"] as? [[String: Any]] else {
+        return ([], nil, false)
+    }
     var out: [[String: Any]] = []
     var mdmServer: String?
-    for (scope, value) in root {
-        for p in (value as? [[String: Any]]) ?? [] {
+    for group in groups {
+        let scope = str(group["_name"]).isEmpty ? "_computerlevel" : str(group["_name"])
+        for p in (group["_items"] as? [[String: Any]]) ?? [] {
             var tcc: [[String: Any]] = [], payloadTypes: [String] = [], sysextTeams: [String] = [], filters: [String] = []
-            for item in (p["ProfileItems"] as? [[String: Any]]) ?? [] {
-                let type = (item["PayloadType"] as? String) ?? ""
+            for item in (p["_items"] as? [[String: Any]]) ?? [] {
+                let type = str(item["_name"])
                 payloadTypes.append(type)
-                let content = item["PayloadContent"] as? [String: Any] ?? [:]
-                switch type {
-                case "com.apple.TCC.configuration-profile-policy":
-                    for (service, entries) in (content["Services"] as? [String: Any]) ?? [:] {
-                        for e in (entries as? [[String: Any]]) ?? [] {
-                            let allowed = (e["Allowed"] as? Bool) ?? (e["Allowed"] as? Int).map { $0 != 0 }
-                                ?? ((e["Authorization"] as? String).map { $0 == "Allow" || $0 == "AllowStandardUserToSetSystemService" } ?? false)
-                            tcc.append(["service": service, "identifier": str(e["Identifier"]), "identifier_type": str(e["IdentifierType"]), "allowed": allowed])
-                        }
-                    }
-                case "com.apple.mdm":
-                    mdmServer = (content["ServerURL"] as? String) ?? (item["ServerURL"] as? String) ?? mdmServer
-                case "com.apple.system-extension-policy":
-                    sysextTeams += (content["AllowedTeamIdentifiers"] as? [String]) ?? []
-                    sysextTeams += ((content["AllowedSystemExtensions"] as? [String: Any]) ?? [:]).keys
-                case "com.apple.webcontent-filter":
-                    filters.append(str(content["FilterDataProviderBundleIdentifier"] ?? content["PluginBundleID"]))
-                default: break
+                let content: [String: Any]
+                if let raw = item["spconfigprofile_payload_data"] as? String,
+                   let parsed = (try? PropertyListSerialization.propertyList(from: Data(raw.utf8), format: nil)) as? [String: Any] {
+                    content = parsed
+                } else {
+                    content = [:]
                 }
+                extractProfilePayload(type: type, content: content, item: item,
+                                      tcc: &tcc, mdmServer: &mdmServer, sysextTeams: &sysextTeams, filters: &filters)
             }
-            out.append(["scope": scope, "identifier": str(p["ProfileIdentifier"]), "name": str(p["ProfileDisplayName"]),
-                        "organization": str(p["ProfileOrganization"]), "payload_types": payloadTypes, "tcc": tcc,
+            out.append(["scope": scope, "identifier": str(p["spconfigprofile_profile_identifier"]),
+                        "name": str(p["_name"]), "organization": str(p["spconfigprofile_organization"]),
+                        "payload_types": payloadTypes, "tcc": tcc,
                         "system_extension_teams": sysextTeams, "content_filters": filters])
         }
     }
-    return (out, mdmServer)
+    return (out, mdmServer, true)
 }
 
 func enrollmentStatus() -> [String: Any] {
@@ -246,6 +306,37 @@ func installedApps() -> [[String: Any]] {
     return out
 }
 
+// MARK: - System security baseline
+
+private func runStatus(_ exe: String, _ args: [String]) -> String {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: exe)
+    p.arguments = args
+    let out = Pipe(), err = Pipe()
+    p.standardOutput = out
+    p.standardError = err
+    guard (try? p.run()) != nil else { return "" }
+    let outStr = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    let errStr = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    p.waitUntilExit()
+    return outStr.isEmpty ? errStr : outStr
+}
+
+func systemSecurityStatus() -> [String: Any] {
+    let fv = runStatus("/usr/bin/fdesetup", ["status"])
+    let sip = runStatus("/usr/bin/csrutil", ["status"])
+    let gk = runStatus("/usr/sbin/spctl", ["--status"])
+    let fw = runStatus("/usr/libexec/ApplicationFirewall/socketfilterfw", ["--getglobalstate"])
+    return [
+        "filevault": ["enabled": fv.contains("FileVault is On"), "detail": fv],
+        "sip": ["enabled": sip.lowercased().contains("enabled"), "detail": sip],
+        "gatekeeper": ["enabled": gk.lowercased().contains("assessments enabled"), "detail": gk],
+        "firewall": ["enabled": fw.lowercased().contains("enabled") || fw.contains("State = 1") || fw.contains("State = 2"), "detail": fw],
+    ]
+}
+
 // MARK: - All evidence
 
 func collectEvidence() -> [String: Any] {
@@ -259,11 +350,13 @@ func collectEvidence() -> [String: Any] {
         guard let s = signer(p.path), !s.apple else { continue }
         running.append(["path": p.path, "user": p.user, "pid": p.pid, "signer": s.json])
     }
-    let (profiles, mdmServer) = profilesEvidence()
+    let (profiles, mdmServer, profilesReadable) = profilesEvidence()
     return [
         "schema_version": schemaVersion,
         "collected_at": Int(Date().timeIntervalSince1970),
         "as_root": getuid() == 0,
+        "profiles_readable": profilesReadable,
+        "security": systemSecurityStatus(),
         "system_extensions": systemExtensions(),
         "launch_items": launchItems(),
         "running": running,
@@ -276,8 +369,13 @@ func collectEvidence() -> [String: Any] {
 
 func loadEvidence() -> [String: Any] {
     if getuid() == 0 { return collectEvidence() }
-    // Root sees profiles and osquery flag files. Without root, use the collector's copy if it exists.
-    if let d = try? Data(contentsOf: copyDir().appendingPathComponent("evidence.json")),
-       let e = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] { return e }
+    let evURL = copyDir().appendingPathComponent("evidence.json")
+    let hasCustomHome = ProcessInfo.processInfo.environment["THUB_HOME"] != nil
+    if let d = try? Data(contentsOf: evURL),
+       let e = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
+        if hasCustomHome { return e }
+        let age = (try? FileManager.default.attributesOfItem(atPath: evURL.path)[.modificationDate] as? Date).map { Date().timeIntervalSince($0) } ?? .infinity
+        if age <= 600, e["as_root"] as? Bool == true { return e }
+    }
     return collectEvidence()
 }

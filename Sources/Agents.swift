@@ -112,7 +112,7 @@ func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
             b.add(m?["capability"] ?? "other_permission", "\(m?["label"] ?? svc) granted to \(id) by profile \(str(p["identifier"]))")
         }
     }
-    // MDM enrollment: the server named in the MDM profile manages the Mac.
+    // MDM enrolment: the server named in the MDM profile manages the Mac.
     let mdm = s(ev["mdm"])
     if mdm["mdm"] as? Bool == true {
         let host = URL(string: str(mdm["server"]))?.host ?? ""
@@ -150,7 +150,7 @@ func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
         return [
             "id": b.key, "name": name, "vendor": b.org, "team_id": b.teamID,
             "category": category,
-            "category_label": str((catalog.categories[category] ?? [:])["label"]).isEmpty ? (category == "other_monitoring" ? "Unrecognized tool with monitoring permissions" : "Other") : str((catalog.categories[category] ?? [:])["label"]),
+            "category_label": str((catalog.categories[category] ?? [:])["label"]).isEmpty ? (category == "other_monitoring" ? "Unrecognised tool with monitoring permissions" : "Other") : str((catalog.categories[category] ?? [:])["label"]),
             "known": t != nil,
             "capabilities": caps.map { c in ["id": c, "label": capsDef[c]?["label"] ?? c, "plain": capsDef[c]?["plain"] ?? "", "level": capsDef[c]?["level"] ?? "low", "evidence": b.caps[c] ?? []] },
             "documented": (t?["documented"] as? [String]) ?? [],

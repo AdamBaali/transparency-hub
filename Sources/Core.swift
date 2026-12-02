@@ -118,19 +118,23 @@ func onDemandQueries(in dir: URL, catalog: Catalog) -> [[String: Any]] {
 
 /// Copies root-only data into `out` so the signed-in user can read it: the evidence
 /// file, and for each osquery on the Mac its live schedule and result logs.
-func collectOnce(out: URL, owner: String?) {
+func collectOnce(out: URL, owner: String?, forceEvidence: Bool = false) {
     let fm = FileManager.default
     try? fm.createDirectory(at: out, withIntermediateDirectories: true)
-    // The full evidence scan reads code signatures and profiles, so refresh it every 5 minutes, not every pass.
+    // The full evidence scan reads code signatures and profiles, so refresh it every 5 minutes or on explicit refresh.
     let evFile = out.appendingPathComponent("evidence.json")
     let age = (try? fm.attributesOfItem(atPath: evFile.path)[.modificationDate] as? Date).map { Date().timeIntervalSince($0) } ?? .infinity
     var ev: [String: Any] = ["osquery": osqueryInstances(processes())]
-    if age > 300 {
+    if forceEvidence || age > 300 {
         ev = collectEvidence()
         if let d = try? JSONSerialization.data(withJSONObject: ev) { try? d.write(to: evFile, options: .atomic) }
     }
+    let osqBase = out.appendingPathComponent("osquery")
+    var activeIDs = Set<String>()
     for o in (ev["osquery"] as? [[String: Any]]) ?? [] {
-        let dir = out.appendingPathComponent("osquery/\(str(o["id"]))")
+        let id = str(o["id"])
+        activeIDs.insert(id)
+        let dir = osqBase.appendingPathComponent(id)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         if let d = try? JSONSerialization.data(withJSONObject: o) { try? d.write(to: dir.appendingPathComponent("meta.json"), options: .atomic) }
         if let sched = readLiveSchedule(binary: str(o["binary"]), socket: str(o["socket"])),
@@ -146,6 +150,9 @@ func collectOnce(out: URL, owner: String?) {
                 try? d.write(to: dir.appendingPathComponent(f), options: .atomic)
             }
         }
+    }
+    for oldID in (try? fm.contentsOfDirectory(atPath: osqBase.path)) ?? [] where !activeIDs.contains(oldID) {
+        try? fm.removeItem(at: osqBase.appendingPathComponent(oldID))
     }
     try? String(Int(Date().timeIntervalSince1970)).write(to: out.appendingPathComponent("collected_at"), atomically: true, encoding: .utf8)
 }
@@ -232,6 +239,7 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
                               readPacks(binary: str(o["binary"]), socket: str(o["socket"])) ?? []))
         }
     } else {
+        var seenIDs = Set<String>()
         let base = copyDir().appendingPathComponent("osquery")
         for id in (try? FileManager.default.contentsOfDirectory(atPath: base.path)) ?? [] {
             let dir = base.appendingPathComponent(id)
@@ -239,7 +247,21 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
             let text = try? String(contentsOf: dir.appendingPathComponent("schedule.json"), encoding: .utf8)
             let s = text.flatMap { t in t.firstIndex(of: "[").flatMap { (try? JSONSerialization.jsonObject(with: Data(t[$0...].utf8))) as? [[String: Any]] } }
             let packs = (try? Data(contentsOf: dir.appendingPathComponent("packs.json"))).flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String] } ?? []
+            seenIDs.insert(str(m["id"]))
             instances.append((m, dir, s, packs))
+        }
+        // Standard users can still detect running osquery processes, read world-readable status logs,
+        // and discover whether schedules/logs require administrator unlock.
+        if ProcessInfo.processInfo.environment["THUB_HOME"] == nil {
+            for o in osqueryInstances(processes()) {
+                let id = str(o["id"])
+                guard !seenIDs.contains(id) else { continue }
+                let socket = str(o["socket"])
+                let binary = str(o["binary"])
+                instances.append((o, URL(fileURLWithPath: str(o["logger_path"])),
+                                  readLiveSchedule(binary: binary, socket: socket),
+                                  readPacks(binary: binary, socket: socket) ?? []))
+            }
         }
     }
 
@@ -357,8 +379,12 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
                     instances: instances.enumerated().map { idx, inst in
                         var m = inst.meta
                         let flags = m["flags"] as? [String: String] ?? [:]
+                        let scheduleReadable = inst.schedule != nil
+                        let resultsReadable = logFiles.contains { FileManager.default.isReadableFile(atPath: inst.dir.appendingPathComponent($0).path) }
                         m["name"] = displayName(idx)
-                        m["schedule_readable"] = inst.schedule != nil
+                        m["schedule_readable"] = scheduleReadable
+                        m["results_readable"] = resultsReadable
+                        m["needs_admin"] = !scheduleReadable && !resultsReadable
                         // Only osquery's filesystem logger keeps results on the Mac.
                         m["results_on_disk"] = str(m["logger_plugin"]).split(separator: ",").contains("filesystem")
                         let plugin = str(m["config_plugin"])
@@ -560,9 +586,13 @@ func summarize(_ snap: Snapshot, knowledge: Knowledge) -> [String: Any] {
 func uiPayload(knowledge: Knowledge, mode: String) -> [String: Any] {
     let catalog = Catalog.load()
     let snap = loadSnapshot(knowledge: knowledge, catalog: catalog)
+    let ev = loadEvidence()
     return [
-        "agents": buildAgents(loadEvidence(), catalog: catalog),
+        "agents": buildAgents(ev, catalog: catalog),
         "categories": catalog.categories,
+        "security": ev["security"] ?? [:],
+        "profiles": ev["profiles"] ?? [],
+        "mdm": ev["mdm"] ?? [:],
         "instances": snap.instances,
         "summary": summarize(snap, knowledge: knowledge),
         "reports": snap.reports,

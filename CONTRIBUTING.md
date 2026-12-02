@@ -15,11 +15,60 @@ Thank you for helping. The most useful contributions are catalog entries and fix
 
 `catalog/tables.json` explains osquery tables in plain words. Each entry must only claim what the table's columns can return. Check against the osquery schema before changing an entry.
 
-## Code
+## Building & Testing from Source
+
+Requires macOS 13 or later and the Xcode command line tools:
+
+```bash
+git clone https://github.com/AdamBaali/transparency-hub.git
+cd transparency-hub
+./build.sh
+open "$HOME/Applications/Transparency Hub.app"
+```
+
+Run the test suite and demo data checks:
+
+```bash
+python3 demo/make-demo.py
+THUB_HOME=demo/home thub agents
+./test.sh
+```
+
+To update the native screenshots in `docs/screenshots/`:
+
+```bash
+scripts/make-screenshots.sh
+```
+
+## Signing, Packaging & Notarisation
+
+For maintainers with Apple Developer ID certificates:
+
+```bash
+SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./build.sh dist
+SIGN_INSTALLER_IDENTITY="Developer ID Installer: Your Name (TEAMID)" scripts/build-pkg.sh
+scripts/notarize.sh
+```
+
+`build.sh dist` signs the universal binary and bundle with the hardened runtime, entitlements (`Resources/Entitlements.plist`), and a secure timestamp, and zips the app into `dist/`. `scripts/build-pkg.sh` creates an MDM-ready `.pkg` installer in `dist/`. `scripts/notarize.sh` submits the `.zip` and `.pkg`, staples the tickets, and validates them with Gatekeeper. The release workflow in `.github/workflows/release.yml` runs automatically on version tags (`v*`).
+
+## Code & Layout
+
+| Path | What it is |
+| --- | --- |
+| `Sources/Evidence.swift` | Reads macOS evidence: signatures, extensions, profiles, security baseline, launchd, osquery |
+| `Sources/Agents.swift` | Groups evidence by vendor, applies the catalog, finds overlap |
+| `Sources/Core.swift` | osquery reports, on-demand queries, and the table guide |
+| `Sources/Models.swift`, `Sources/Store.swift`, `Sources/Views.swift` | Native SwiftUI & Swift Charts macOS interface |
+| `Sources/AppleAI.swift` | Optional explanation with Apple's on-device model |
+| `Sources/CLI.swift`, `Sources/App.swift` | The `thub` CLI and AppKit host |
+| `Resources/` | App icon and Hardened Runtime entitlements |
+| `catalog/` | Tool catalog and osquery table guide |
+| `demo/` | Made-up demo Mac for screenshots and tests |
+| `scripts/` | Packaging, notarisation, screenshot, and icon scripts |
 
 - Keep the code vendor neutral. Anything specific to a tool belongs in the catalog.
 - The app must stay read-only, and nothing may leave the Mac.
-- Test with the demo data (`python3 demo/make-demo.py`, then `THUB_HOME=demo/home thub agents`) and on a real Mac.
 
 ## Writing style
 

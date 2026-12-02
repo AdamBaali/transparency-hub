@@ -16,9 +16,11 @@ osquery (any tool that runs osquery):
   thub reports [--json] [--all]      Scheduled reports (--all adds ones that no longer run)
   thub report <name> [--json]        One report: explanation, schedule, latest result
 
-  thub coverage [--json]             Tables the reports use that the guide does not explain
+  thub coverage [--json] [--all]     Tables the reports use that the guide does not explain
   thub collect [--out DIR] [--owner USER] [--loop PID]
                                     Copy root-only data for the app (run as root)
+  thub app                           Open the Transparency Hub window
+  thub version [--json]              Print the version number
 
 <name> matches the full name, the title, or a unique part of either.
 Without root, thub reads the copy the app keeps. Run with sudo to read everything directly.
@@ -82,27 +84,48 @@ func runCLI(_ args: [String]) -> Never {
     case "help", "-h", "--help":
         print(usage); exit(0)
 
+    case "version", "-v", "--version":
+        if json { printJSON(["version": appVersion]); exit(0) }
+        print("thub \(appVersion)")
+        exit(0)
+
+    case "app", "gui":
+        runApp()
+
     case "collect":
         var out = copyDir(), owner: String?, parent: Int32?
         var i = 1
         while i < rest.count {
             switch rest[i] {
-            case "--out": out = URL(fileURLWithPath: rest[i + 1]); i += 2
-            case "--owner": owner = rest[i + 1]; i += 2
-            case "--loop": parent = Int32(rest[i + 1]); i += 2
+            case "--out":
+                guard i + 1 < rest.count else { fail(usage, 1) }
+                out = URL(fileURLWithPath: rest[i + 1]); i += 2
+            case "--owner":
+                guard i + 1 < rest.count else { fail(usage, 1) }
+                owner = rest[i + 1]; i += 2
+            case "--loop":
+                guard i + 1 < rest.count else { fail(usage, 1) }
+                parent = Int32(rest[i + 1]); i += 2
             default: fail(usage, 1)
             }
         }
         guard getuid() == 0 else { fail("collect must run as root: sudo thub collect", 1) }
         let request = out.appendingPathComponent("refresh-request")
+        var forceEvidence = false
         repeat {
-            collectOnce(out: out, owner: owner)
+            collectOnce(out: out, owner: owner, forceEvidence: forceEvidence)
+            forceEvidence = false
             fixOwnership(out, owner: owner)
             // In loop mode, stop when the app quits so no root process outlives it.
             if let parent {
                 for _ in 0..<30 {
                     sleep(1)
-                    if kill(parent, 0) != 0 || FileManager.default.fileExists(atPath: request.path) { break }
+                    if kill(parent, 0) != 0 { break }
+                    if FileManager.default.fileExists(atPath: request.path) {
+                        try? FileManager.default.removeItem(at: request)
+                        forceEvidence = true
+                        break
+                    }
                 }
                 if kill(parent, 0) != 0 { break }
             }
@@ -153,7 +176,7 @@ func runCLI(_ args: [String]) -> Never {
         print("\(e["theme_label"]!) · personal data level: \(e["level"]!) · \(r["interval"]!) · last result \(ago(r["last_result_at"] as? Int))\n")
         print(wrap(e["sentence"] as! String, indent: ""))
         print(wrap("\(e["found"]!) \((r["added"] as! [Any]).count) added and \((r["removed"] as! [Any]).count) removed since the run before.", indent: ""))
-        for (head, key) in [("Why your organization runs it", "purpose"), ("What it cannot see", "cannot_see"), ("Data that adds detail", "data_notes")] {
+        for (head, key) in [("Why your organisation runs it", "purpose"), ("What it cannot see", "cannot_see"), ("Data that adds detail", "data_notes")] {
             let items = e[key] as! [String]
             if items.isEmpty { continue }
             print("\n\(head):")
@@ -193,7 +216,16 @@ func runCLI(_ args: [String]) -> Never {
         let a = buildAgents(ev, catalog: Catalog.load())
         if json { printJSON(cmd == "agents" ? a : ["schema_version": schemaVersion, "overlap": a["overlap"]!, "same_category": a["same_category"]!]); exit(0) }
         let agents = a["agents"] as! [[String: Any]]
-        if ev["as_root"] as? Bool != true { print("Note: without root, configuration profiles and osquery flag files are not read. Run with sudo for the full picture.\n") }
+        if ev["as_root"] as? Bool != true {
+            let hasOsquery = !((ev["osquery"] as? [[String: Any]]) ?? []).isEmpty
+            if ev["profiles_readable"] as? Bool == true {
+                print(hasOsquery
+                    ? "Note: running without sudo. Configuration profiles were read via System Profiler; root-protected osquery schedules and logs require sudo.\n"
+                    : "Note: running without sudo. Configuration profiles were read via System Profiler.\n")
+            } else {
+                print("Note: without root, configuration profiles and osquery flag files are not read. Run with sudo for the full picture.\n")
+            }
+        }
         if cmd == "agents" {
             print("\(a["monitoring_count"]!) tools can monitor or manage this Mac.\n")
             for t in agents where str(t["category"]) != "other" {
@@ -223,6 +255,14 @@ func runCLI(_ args: [String]) -> Never {
     case "coverage":
         let snap = loadSnapshot(knowledge: knowledge); requireData(snap)
         var missing: [String: [String]] = [:]
+        for r in snap.reports where all || r["scheduled"] as? Bool == true {
+            guard let e = r["explanation"] as? [String: Any],
+                  let unlisted = e["tables_not_in_guide"] as? [String] else { continue }
+            let title = str(r["title"])
+            for t in unlisted where !(missing[t] ?? []).contains(title) {
+                missing[t, default: []].append(title)
+            }
+        }
         if json { printJSON(["schema_version": schemaVersion, "knowledge": knowledge.path, "tables_not_in_guide": missing]); exit(0) }
         print("Table guide: \(knowledge.path), \(knowledge.tables.count) tables.")
         print(missing.isEmpty ? "  Every table used by these reports is in the guide." : "  Tables not in the guide:")
