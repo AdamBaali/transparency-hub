@@ -1289,6 +1289,24 @@
         "https://docs.nexthink.com (Collector for macOS installation and MDM deployment)",
         "Secondary source: Team ID from vendor MDM/PPPC guidance, not yet confirmed from a code signature on a Mac"
       ]
+    },
+    {
+      "id": "ninjaone",
+      "name": "NinjaOne",
+      "category": "mdm",
+      "match": {
+        "names": [
+          "NinjaOne"
+        ]
+      },
+      "documented": [
+        "Remote monitoring and management of endpoints",
+        "Remote access, patch management, and software deployment"
+      ],
+      "sources": [
+        "https://www.ninjaone.com/endpoint-management/ (endpoint monitoring, management, remote access, patching, and software deployment)",
+        "Name-only match: no Team ID or bundle identifier is asserted without a code signature or vendor MDM document"
+      ]
     }
   ]
 }
