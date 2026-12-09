@@ -32,6 +32,12 @@ A tool can list the local logs where it records each script or check it runs. Th
 - **`source`:** the tool version and macOS version where you saw the line. Paste one example line, with any device name, user name, or serial number removed, in the pull request.
 - Logs are read as the signed-in user, never with a password, and only the last 2 MB of each file. A log the user cannot read is listed as unreadable rather than hidden.
 
+## Writing and design
+
+Wording follows [Fleet's writing guide](https://fleetdm.com/handbook/company/writing): short sentences, plain English, active voice, and sentence case for headings, buttons, and labels inside the window. Menu bar items keep the macOS convention of title case. No fear and no hype: describe what a tool can do, calmly and exactly, and avoid words like "seamless" or "robust". Use "device", not "endpoint", except in product or category names.
+
+Colours come from Fleet's core palette in `Sources/Palette.swift`, without Fleet Green, and fonts and controls stay native to macOS. Check new screens in both light and dark mode: `THUB_APPEARANCE=dark THUB_SCREENSHOT_DIR=/tmp/shots scripts/make-screenshots.sh`.
+
 ## Table guide
 
 `catalog/tables.json` explains osquery tables in plain words. Each entry must only claim what the table's columns can return. Check against the osquery schema before changing an entry.

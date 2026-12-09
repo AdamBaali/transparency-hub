@@ -2,7 +2,7 @@
 
 <h1 align="center">Transparency Hub</h1>
 
-<p align="center">See which tools can watch or manage your Mac, what each one is allowed to do, and what osquery asks about it.<br>Built on evidence from macOS itself — not vendor claims.</p>
+<p align="center">See which tools monitor or manage your Mac, what each one is allowed to do, and what osquery asks about it.<br>Every finding comes from what macOS itself records.</p>
 
 <p align="center">
   <a href="https://github.com/AdamBaali/transparency-hub/actions/workflows/ci.yml"><img src="https://github.com/AdamBaali/transparency-hub/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
@@ -17,9 +17,9 @@
 
 ## What it shows
 
-- **Who can see this Mac:** Reads code signatures, Endpoint Security and network extensions, profile-granted privacy permissions (Full Disk Access, Screen Recording, Input Monitoring, Accessibility), MDM enrolment, launch daemons, and running `osqueryd` instances. Names 44 tools from [`catalog/agents.json`](catalog/agents.json), keeps macOS evidence separate from vendor claims, and highlights overlap. Tools not in the catalogue still appear, with their signer and permissions.
+- **Tools on this Mac:** Reads code signatures, Endpoint Security and network extensions, profile-granted privacy permissions (Full Disk Access, Screen Recording, Input Monitoring, Accessibility), MDM enrolment, launch daemons, and running `osqueryd` instances. Names 44 tools from [`catalog/agents.json`](catalog/agents.json), keeps macOS evidence separate from vendor claims, and highlights overlap. Tools not in the catalogue still appear, with their signer and permissions.
 - **osquery reports:** Inspects any running osquery, explains scheduled queries in plain language from [`catalog/tables.json`](catalog/tables.json) (74 tables), charts run history, and shows logged results and on-demand queries.
-- **What changed:** A note at the top lists tools, capabilities, and osquery reports that appeared or disappeared since you last clicked **Got It**.
+- **What changed:** A note at the top lists tools, capabilities, and osquery reports that appeared or disappeared since you last clicked **Got it**.
 - **Recent scripts and checks:** For tools whose catalogue entry names a local activity log, lists the scripts and checks it logged as having run: name, how many times, and when. The log shows that each one ran, not what it did.
 - **Simple and Detailed views, and safe export:** Switch between plain English and raw evidence, reveal binaries in Finder, or export Markdown or JSON with **Hide Personal Details** to remove your name, Mac name, and serial number.
 

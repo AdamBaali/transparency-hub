@@ -8,6 +8,7 @@
 - **Simple first.** One sentence per tool and per query, with evidence one click away.
 - **Native macOS app.** Built with SwiftUI, AppKit, and Swift Charts, with no embedded browser or local web server.
 - **Works without admin.** Standard users see tools, capabilities, profile privacy grants (via System Profiler), and MDM enrolment with zero password prompts. Elevation is optional, only for root-protected osquery schedules and logs, and the collector it starts exits with the app. IT can instead install the helper package, a LaunchDaemon that keeps a copy local users can read.
+- **Calm and native.** Fleet's core colours and writing style, with macOS fonts, controls, and system accent. Levels use Fleet Black tones, darker for more access, rather than alarm colours.
 - **Privacy-safe sharing.** Reports can replace the Mac's name, the user's name, and the serial number locally before exporting or copying.
 
 ## Capability levels

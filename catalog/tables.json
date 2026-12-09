@@ -118,7 +118,7 @@
       "theme": "browser",
       "level": "medium",
       "reads": "extensions installed in Chrome and other Chromium browsers, with their permissions",
-      "purpose": "Find risky extensions that can read web pages or steal sessions",
+      "purpose": "Find extensions with broad permissions, such as reading every web page you visit",
       "cannot_see": "your browsing history, open tabs, or what you type on websites"
     },
     "cpu_info": {
@@ -237,7 +237,7 @@
       "theme": "security",
       "level": "low",
       "reads": "low-level drivers loaded into macOS",
-      "purpose": "Find outdated or malicious drivers",
+      "purpose": "Find outdated or unexpected drivers",
       "cannot_see": "your files or activity"
     },
     "keychain_items": {

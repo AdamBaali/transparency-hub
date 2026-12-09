@@ -23,9 +23,9 @@ enum SensitivityLevel: String, Comparable, Hashable, CaseIterable {
 
     var color: Color {
         switch self {
-        case .low: return .green
-        case .medium: return .orange
-        case .high: return .red
+        case .low: return Fleet.levelLow
+        case .medium: return Fleet.levelMedium
+        case .high: return Fleet.levelHigh
         }
     }
 
@@ -37,7 +37,7 @@ enum HubTab: String, CaseIterable, Identifiable {
     case overview
     case reports
     var id: String { rawValue }
-    var label: String { self == .overview ? "Who can see this Mac" : "osquery reports" }
+    var label: String { self == .overview ? "Tools on this Mac" : "osquery reports" }
 }
 
 enum ViewMode: String, CaseIterable, Identifiable {
