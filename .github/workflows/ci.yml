@@ -7,11 +7,9 @@ on:
       - '*.md'
       - 'LICENSE'
       - '.gitignore'
+  # Every pull request runs CI, even docs-only ones: test-and-package is a required check on main,
+  # and a skipped workflow never reports, so a filtered PR could never merge.
   pull_request:
-    paths-ignore:
-      - '*.md'
-      - 'LICENSE'
-      - '.gitignore'
 
 jobs:
   test-and-package:
