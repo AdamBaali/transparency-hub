@@ -23,9 +23,9 @@ enum SensitivityLevel: String, Comparable, Hashable, CaseIterable {
 
     var color: Color {
         switch self {
-        case .low: return .green
-        case .medium: return .orange
-        case .high: return .red
+        case .low: return Fleet.levelLow
+        case .medium: return Fleet.levelMedium
+        case .high: return Fleet.levelHigh
         }
     }
 
@@ -37,7 +37,7 @@ enum HubTab: String, CaseIterable, Identifiable {
     case overview
     case reports
     var id: String { rawValue }
-    var label: String { self == .overview ? "Who can see this Mac" : "osquery reports" }
+    var label: String { self == .overview ? "Tools on this Mac" : "osquery reports" }
 }
 
 enum ViewMode: String, CaseIterable, Identifiable {
@@ -86,15 +86,6 @@ struct AgentTool: Identifiable, Hashable {
     /// nil when the catalogue names no activity log for this tool, or none exists on this Mac.
     let recentActivity: [ActivityEntry]?
     let activityUnreadable: [String]
-
-    var highestLevel: SensitivityLevel {
-        capabilities.map(\.level).max() ?? .low
-    }
-
-    var shortCapabilitiesSummary: String {
-        let labels = capabilities.filter { $0.id != "other_permission" }.prefix(4).map(\.label)
-        return labels.isEmpty ? categoryLabel : labels.joined(separator: " · ")
-    }
 
     var symbolName: String {
         switch category {

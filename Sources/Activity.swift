@@ -39,7 +39,12 @@ private func activityLogFiles(_ spec: [String: Any]) -> [String] {
     var isDir: ObjCBool = false
     guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir) else { return [] }
     guard isDir.boolValue else { return [path] }
-    let re = (spec["files"] as? String).flatMap { try? NSRegularExpression(pattern: $0) }
+    var re: NSRegularExpression?
+    if let pattern = spec["files"] as? String {
+        // A pattern that does not compile matches nothing, rather than every file in the folder.
+        guard let compiled = try? NSRegularExpression(pattern: pattern) else { return [] }
+        re = compiled
+    }
     return ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted().filter { f in
         guard let re else { return true }
         return re.firstMatch(in: f, range: NSRange(f.startIndex..., in: f)) != nil

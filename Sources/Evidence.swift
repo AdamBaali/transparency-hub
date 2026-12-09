@@ -64,11 +64,6 @@ func run(_ exe: String, _ args: [String]) -> String {
     return String(decoding: data, as: UTF8.self)
 }
 
-func bundleExecutable(_ bundle: String) -> String? {
-    guard let b = Bundle(path: bundle) else { return nil }
-    return b.executablePath
-}
-
 // MARK: - Processes
 
 struct Proc { var pid: Int; var ppid: Int; var user: String; var path: String; var args: [String] }

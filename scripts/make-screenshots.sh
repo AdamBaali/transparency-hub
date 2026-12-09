@@ -9,8 +9,10 @@ if [ ! -x "$APP/Contents/MacOS/thub" ] || [ "${FORCE_REBUILD:-0}" = "1" ]; then
   "$SRC/build.sh" dist
 fi
 
+# The README shows light mode; THUB_APPEARANCE=dark with another THUB_SCREENSHOT_DIR checks dark mode.
 THUB_HOME="$SRC/demo/home" \
-THUB_SCREENSHOT_DIR="$SRC/docs/screenshots" \
+THUB_APPEARANCE="${THUB_APPEARANCE:-light}" \
+THUB_SCREENSHOT_DIR="${THUB_SCREENSHOT_DIR:-$SRC/docs/screenshots}" \
   "$APP/Contents/MacOS/thub" app
 
-ls -lh "$SRC/docs/screenshots"/*.png
+ls -lh "${THUB_SCREENSHOT_DIR:-$SRC/docs/screenshots}"/*.png

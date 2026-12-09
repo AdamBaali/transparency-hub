@@ -192,7 +192,7 @@ final class HubStore: ObservableObject {
         panel.allowedContentTypes = [.plainText]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? data.markdownReport().write(to: url, atomically: true, encoding: .utf8)
+        do { try data.markdownReport().write(to: url, atomically: true, encoding: .utf8) } catch { showSaveError(error) }
     }
 
     func exportJSON() {
@@ -202,12 +202,14 @@ final class HubStore: ObservableObject {
         panel.allowedContentTypes = [.json]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? jsonData.write(to: url, options: .atomic)
+        do { try jsonData.write(to: url, options: .atomic) } catch { showSaveError(error) }
     }
 
-    func openSystemSettings(_ pane: String) {
-        if let url = URL(string: "x-apple.systempreferences:\(pane)") {
-            NSWorkspace.shared.open(url)
-        }
+    private func showSaveError(_ error: Error) {
+        let alert = NSAlert()
+        alert.messageText = "The report could not be saved."
+        alert.informativeText = error.localizedDescription
+        alert.alertStyle = .warning
+        alert.runModal()
     }
 }

@@ -33,9 +33,9 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Fleet.windowBackground)
         .navigationTitle("Transparency Hub")
-        .navigationSubtitle("Evidence from macOS, not vendor claims")
+        .navigationSubtitle("Based on what macOS records")
         .searchable(text: $store.searchText, placement: .toolbar, prompt: searchPrompt)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -90,7 +90,7 @@ struct ContentView: View {
     private func tabSwitcher(data: HubData) -> some View {
         let labelFor: (HubTab) -> String = { t in
             switch t {
-            case .overview: return "Who can see this Mac (\(data.agents.monitoringCount))"
+            case .overview: return "Tools on this Mac (\(data.agents.monitoringCount))"
             case .reports: return "osquery reports (\(data.summary.reportsScheduled))"
             }
         }
@@ -171,17 +171,17 @@ private struct CollectorBannerView: View {
                 Text("Waiting for administrator permission to read root-protected osquery schedules and logs…")
                     .font(.callout)
             } else {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundColor(.orange)
+                Image(systemName: store.collectorStatus == .cancelled ? "info.circle" : "exclamationmark.triangle.fill")
+                    .foregroundColor(store.collectorStatus == .cancelled ? .secondary : .orange)
                 Text(store.collectorStatus == .cancelled
-                     ? "Administrator access was cancelled. System evidence and profiles remain visible; only root-protected osquery logs are locked."
+                     ? "You cancelled the password prompt. Everything except root-only osquery schedules and logs is still shown."
                      : "Could not read root-protected osquery files (\(store.collectorMessage)).")
                     .font(.callout)
                     .lineLimit(2)
             }
             Spacer()
             if store.collectorStatus != .prompting {
-                Button("Try Again") { store.unlockOsqueryAsAdmin() }
+                Button("Try again") { store.unlockOsqueryAsAdmin() }
                     .controlSize(.small)
                 Button {
                     store.bannerDismissed = true
@@ -239,7 +239,7 @@ private struct RecentActivityView: View {
             ForEach(unreadable, id: \.self) { path in
                 Text("Could not read \(path) without administrator access.")
                     .font(.caption)
-                    .foregroundColor(.orange)
+                    .foregroundColor(.secondary)
             }
         }
         .padding(.top, 4)
@@ -265,7 +265,7 @@ private struct ChangesBannerView: View {
                 ForEach(shown) { item in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Image(systemName: item.added ? "plus.circle.fill" : "minus.circle.fill")
-                            .foregroundColor(item.added ? (item.level == .high ? .red : .orange) : .secondary)
+                            .foregroundColor(item.added ? (item.level == .high ? Fleet.levelHigh : .accentColor) : .secondary)
                             .font(.caption)
                         Text(Redactor.apply(item.text))
                             .font(.callout)
@@ -279,7 +279,7 @@ private struct ChangesBannerView: View {
                 }
             }
             Spacer()
-            Button("Got It") { store.markChangesSeen() }
+            Button("Got it") { store.markChangesSeen() }
                 .controlSize(.small)
                 .help("Hide these changes until something else changes")
         }
@@ -290,7 +290,7 @@ private struct ChangesBannerView: View {
     }
 }
 
-// MARK: - Overview Tab ("Who can see this Mac")
+// MARK: - Overview Tab ("Tools on this Mac")
 
 private struct OverviewTabView: View {
     let data: HubData
@@ -353,7 +353,7 @@ private struct OverviewTabView: View {
                     }
                 }
 
-                Text("Capabilities come from macOS evidence. The catalogue adds names and vendor-documented features apart.")
+                Text("Capabilities come from macOS evidence. The catalogue adds names and what each vendor documents, shown separately.")
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -376,7 +376,7 @@ private struct OverviewTabView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(data.agents.monitoringCount) \(data.agents.monitoringCount == 1 ? "tool" : "tools") can monitor or manage this Mac.")
                         .font(.title2.bold())
-                    Text("Found from what macOS itself records: Endpoint Security and network extensions, privacy permissions granted by configuration profiles, background services, device management enrolment, and osquery. Names come from code signatures. Nothing here relies on what a vendor says about itself.")
+                    Text("Found from what macOS itself records: Endpoint Security and network extensions, privacy permissions granted by configuration profiles, background services, device management enrolment, and osquery. Names come from code signatures. What each vendor documents is shown separately.")
                         .font(.callout)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -384,7 +384,7 @@ private struct OverviewTabView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(spacing: 0) {
-                    FactRow(label: "Can watch every program start", value: "\(esCount)", showDivider: true)
+                    FactRow(label: "Can see every program start", value: "\(esCount)", showDivider: true)
                     FactRow(label: "Can read protected files", value: "\(fdaCount)", showDivider: true)
                     FactRow(label: "Can see network traffic", value: "\(netCount)", showDivider: true)
                     FactRow(label: "Can see keyboard or screen", value: "\(uiCount)", showDivider: false)
@@ -398,7 +398,7 @@ private struct OverviewTabView: View {
         Card(padding: 0) {
             HStack(spacing: 0) {
                 Rectangle()
-                    .fill(Color.orange)
+                    .fill(Fleet.calloutEdge)
                     .frame(width: 4)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("More than one tool does the same thing.")
@@ -419,7 +419,7 @@ private struct OverviewTabView: View {
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Color.orange.opacity(0.06))
+            .background(Fleet.callout)
         }
     }
 
@@ -484,7 +484,7 @@ private struct OverviewTabView: View {
                                 }
                                 .padding(.vertical, 9)
                                 .padding(.horizontal, 6)
-                                .background(multi.contains(capID) ? Color.orange.opacity(0.07) : Color.clear)
+                                .background(multi.contains(capID) ? Fleet.callout : Color.clear)
                                 Divider()
                             }
                         }
@@ -630,8 +630,8 @@ private struct ReportsTabView: View {
                         EmptyStateView(
                             symbol: "lock.shield",
                             title: "osquery schedules and logs are protected",
-                            message: "osquery is running on this Mac, but macOS restricts its socket and snapshot logs to root. Everything on Who can see this Mac works without a password. Unlock below if you have an administrator account and want to inspect individual osquery reports.",
-                            actionTitle: store.collectorStatus == .prompting ? "Waiting for permission…" : "Unlock osquery Reports…"
+                            message: "osquery is running on this Mac, and macOS lets only the administrator read its schedules and logs. Everything under Tools on this Mac works without a password. If you have an administrator account, unlock osquery to see its reports. Your IT team can also install the helper package so no password is needed.",
+                            actionTitle: store.collectorStatus == .prompting ? "Waiting for permission…" : "Unlock osquery reports…"
                         ) {
                             store.unlockOsqueryAsAdmin()
                         }
@@ -693,7 +693,7 @@ private struct ReportsTabView: View {
                                         .foregroundColor(.secondary)
                                 }
                                 Spacer()
-                                Text("\(group.reports.count) \(group.reports.count == 1 ? "report" : "reports") · \(group.runsPerDay) runs a day")
+                                Text("\(group.reports.count) \(group.reports.count == 1 ? "report" : "reports") · \(group.runsPerDay) \(group.runsPerDay == 1 ? "run" : "runs") a day")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }
@@ -731,9 +731,9 @@ private struct ReportsTabView: View {
         let od = data.instances.flatMap(\.onDemand)
         let liveQueries = od.filter { $0.kind == "Live query run by an admin" }.count
         let segments: [(label: String, count: Int, color: Color)] = [
-            ("low: device facts", s.lowCount, .green),
-            ("medium: apps, add-ons, patterns", s.mediumCount, .orange),
-            ("high: activity over time", s.highCount, .red),
+            ("low: device facts", s.lowCount, Fleet.levelLow),
+            ("medium: apps, add-ons, patterns", s.mediumCount, Fleet.levelMedium),
+            ("high: activity over time", s.highCount, Fleet.levelHigh),
         ]
 
         return Card {
@@ -785,7 +785,7 @@ private struct ReportsTabView: View {
             List(selection: $store.selectedReportID) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Overview").font(.headline)
-                    Text("All reports, by theme")
+                    Text("All reports by theme")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -1053,7 +1053,7 @@ private struct ReportsOverviewCards: View {
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
-                Button("Copy Commands") { copyToPasteboard(cmds) }
+                Button("Copy commands") { copyToPasteboard(cmds) }
                     .controlSize(.small)
             }
         }
@@ -1171,7 +1171,7 @@ private struct ReportDetailCards: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
                     case .failed(let msg):
-                        Text(msg).font(.callout).foregroundColor(.orange)
+                        Text(msg).font(.callout).foregroundColor(.secondary)
                     case .idle, .loading:
                         EmptyView()
                     }
@@ -1210,13 +1210,12 @@ private struct ReportDetailCards: View {
                 if !report.addedRows.isEmpty {
                     Text("\(report.addedRows.count) rows added since the run before")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.green)
                     ResultsTableView(columns: report.addedColumns, rows: report.addedRows, limit: 50)
                 }
                 if !report.removedRows.isEmpty {
                     Text("\(report.removedRows.count) rows removed since the run before")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.orange)
+                        .foregroundColor(.secondary)
                     ResultsTableView(columns: report.removedColumns, rows: report.removedRows, limit: 50)
                 }
             }
@@ -1328,10 +1327,10 @@ private struct Card<Content: View>: View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Fleet.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.primary.opacity(0.09), lineWidth: 1)
+                    .stroke(Fleet.cardBorder, lineWidth: 1)
             )
     }
 }

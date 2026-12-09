@@ -440,6 +440,8 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
 // MARK: - Explaining
 
 let levelRank = ["low": 0, "medium": 1, "high": 2]
+/// A level from the table guide, which admins can override: anything unrecognised counts as low rather than crashing.
+func rankOf(_ level: String?) -> Int { levelRank[level ?? ""] ?? 0 }
 
 struct Knowledge {
     let raw: [String: Any]
@@ -508,13 +510,13 @@ struct Knowledge {
         }
         let themeKey = theme ?? "other"
 
-        var level = known.map { tables[$0]!["level"] ?? "low" }.max { levelRank[$0]! < levelRank[$1]! } ?? "low"
+        var level = known.map { tables[$0]!["level"] ?? "low" }.filter { levelRank[$0] != nil }.max { rankOf($0) < rankOf($1) } ?? "low"
         var notes: [String] = []
         for rule in (raw["columns"] as? [[String: String]]) ?? [] {
             guard let m = rule["match"], let note = rule["note"],
                   columns.contains(where: { $0.range(of: m, options: [.regularExpression, .caseInsensitive]) != nil }) else { continue }
             notes.append(note)
-            if let l = rule["level"], levelRank[l]! > levelRank[level]! { level = l }
+            if let l = rule["level"], rankOf(l) > rankOf(level) { level = l }
         }
 
         // Helper tables such as users only scope the query, so leave them out of the sentence when there are others.
@@ -557,13 +559,6 @@ struct Knowledge {
     }
 }
 
-/// Must match import-gitops.sh: collapse whitespace, drop trailing semicolons.
-func normalizeSQL(_ q: String) -> String {
-    var s = q.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
-    while s.hasSuffix(";") { s.removeLast() }
-    return s.trimmingCharacters(in: .whitespaces)
-}
-
 func sha256Hex(_ s: String) -> String {
     SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined()
 }
@@ -594,7 +589,7 @@ func summarize(_ snap: Snapshot, knowledge: Knowledge) -> [String: Any] {
         var t = themes[key] ?? ["theme": key, "label": e["theme_label"]!, "blurb": knowledge.themes[key]?["blurb"] ?? "", "reports": 0, "runs_per_day": 0.0, "level": "low"]
         t["reports"] = (t["reports"] as! Int) + 1
         t["runs_per_day"] = (t["runs_per_day"] as! Double) + runs
-        if levelRank[e["level"] as! String]! > levelRank[t["level"] as! String]! { t["level"] = e["level"] }
+        if rankOf(e["level"] as? String) > rankOf(t["level"] as? String) { t["level"] = e["level"] }
         themes[key] = t
     }
     let sortedThemes = themes.values.sorted { ($0["reports"] as! Int) > ($1["reports"] as! Int) }

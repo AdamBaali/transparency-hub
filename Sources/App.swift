@@ -9,6 +9,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func applicationDidFinishLaunching(_ note: Notification) {
         setupMainMenu()
+        // THUB_APPEARANCE=light or dark forces an appearance, for screenshots of both modes.
+        switch ProcessInfo.processInfo.environment["THUB_APPEARANCE"] {
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        default: break
+        }
 
         let screenshotDir = ProcessInfo.processInfo.environment["THUB_SCREENSHOT_DIR"]
         let hosting = NSHostingController(rootView: ContentView(store: store))
@@ -30,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         window.contentViewController = hosting
         window.delegate = self
         if let screenshotDir {
-            window.appearance = NSAppearance(named: .aqua)
+            window.appearance = NSAppearance(named: ProcessInfo.processInfo.environment["THUB_APPEARANCE"] == "dark" ? .darkAqua : .aqua)
             window.setFrame(NSRect(x: 80, y: 80, width: w, height: h), display: true)
             window.center()
             window.makeKeyAndOrderFront(nil)
