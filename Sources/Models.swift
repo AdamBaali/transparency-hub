@@ -268,8 +268,18 @@ struct ReportsSummary {
     let knowledge: String
 }
 
+struct ChangeItem: Identifiable {
+    let id: Int
+    let added: Bool
+    let text: String
+    let level: SensitivityLevel
+}
+
 struct HubData {
     let agents: AgentsSection
+    let changes: [ChangeItem]
+    let changesSince: Int?
+    let scanState: [String: Any]
     let instances: [OsqueryInstanceInfo]
     let summary: ReportsSummary
     let reports: [ReportItem]
@@ -282,6 +292,12 @@ struct HubData {
         self.fingerprint = String(decoding: fpData, as: UTF8.self)
         self.rawJSON = (try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? fpData
         self.aiAvailable = payload["ai_available"] as? Bool ?? false
+        self.scanState = payload["scan_state"] as? [String: Any] ?? [:]
+        let ch = payload["changes"] as? [String: Any] ?? [:]
+        self.changesSince = ch["since"] as? Int
+        self.changes = ((ch["items"] as? [[String: Any]]) ?? []).enumerated().map { i, c in
+            ChangeItem(id: i, added: str(c["change"]) == "added", text: str(c["text"]), level: SensitivityLevel(str(c["level"])))
+        }
 
         // Agents
         let aRaw = payload["agents"] as? [String: Any] ?? [:]

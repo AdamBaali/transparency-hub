@@ -28,6 +28,7 @@ Download from [Releases](https://github.com/AdamBaali/transparency-hub/releases)
 
 - **Who can see this Mac:** Reads code signatures, Endpoint Security and network extensions, profile-granted privacy permissions (Full Disk Access, Screen Recording, Input Monitoring, Accessibility), MDM enrolment, launch daemons, and running `osqueryd` instances. Matches 44 tools in [`catalog/agents.json`](catalog/agents.json), keeps macOS evidence separate from vendor claims, and highlights overlap.
 - **osquery reports:** Inspects any running osquery, explains scheduled queries in plain language from [`catalog/tables.json`](catalog/tables.json) (74 tables), charts run history, and surfaces logged results and on-demand queries.
+- **What changed:** A note at the top lists tools, capabilities, and osquery reports that appeared or disappeared since you last clicked **Got It**.
 - **Simple & Detailed views + safe export:** Switch between plain English and raw evidence, reveal binaries in Finder, or export Markdown/JSON with **Hide Personal Details** to strip your name, Mac name, and serial number.
 
 <p align="center"><img src="docs/screenshots/native-osquery.png" width="880" alt="osquery reports summary with Swift Charts sensitivity bar and grouped queries"></p>
@@ -45,6 +46,7 @@ Download from [Releases](https://github.com/AdamBaali/transparency-hub/releases)
 ```bash
 thub agents
 thub overlap
+thub changes                    # new or removed since you last marked them seen
 thub reports --json
 thub evidence --json --redact   # strips Mac name, user name, and serial number
 ```
