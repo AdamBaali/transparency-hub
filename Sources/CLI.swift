@@ -248,6 +248,15 @@ func runCLI(_ args: [String]) -> Never {
                 }
                 let doc = t["documented"] as! [String]
                 if !doc.isEmpty { print("  Documented by the vendor: " + doc.joined(separator: "; ")) }
+                if let ra = t["recent_activity"] as? [String: Any] {
+                    let entries = (ra["entries"] as? [[String: Any]]) ?? []
+                    print("  Recent scripts and checks\(entries.isEmpty ? ": none logged recently" : " (the log shows that each ran, not what it did):")")
+                    for e in entries.prefix(10) {
+                        print("    \(pad(str(e["name"]), 52)) \(e["count"]!)×, last \(ago(e["last_run"] as? Int))")
+                    }
+                    if entries.count > 10 { print("    … \(entries.count - 10) more in thub agents --json") }
+                    for p in (ra["unreadable"] as? [String]) ?? [] { print("    Could not read \(p) without sudo.") }
+                }
                 print()
             }
             let other = agents.filter { str($0["category"]) == "other" }.map { str($0["name"]) }

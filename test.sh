@@ -110,6 +110,43 @@ sys.exit(0 if ("tool", "added", "Santa") in found and ("report", "added", "wifi_
 THUB_HOME="$CH_HOME" "$BIN" changes --mark-seen >/dev/null
 THUB_HOME="$CH_HOME" "$BIN" changes | grep -q "Nothing changed" \
   && ok "--mark-seen clears the list" || bad "--mark-seen did not clear the list"
+echo "› recent scripts and checks from activity logs (issue #1)"
+THUB_HOME="$SRC/demo/home" "$BIN" agents --json | python3 -c '
+import json, sys
+sys.exit(0 if all(t["recent_activity"] is None for t in json.load(sys.stdin)["agents"]) else 1)' \
+  && ok "built-in catalogue adds no activity section" || bad "activity shown without an activity_logs entry"
+ACT_HOME="$WORK/activity-home"; cp -R "$SRC/demo/home" "$ACT_HOME"; mkdir -p "$ACT_HOME/logs/folder"
+cat > "$ACT_HOME/logs/sample.log" <<'LOG'
+Mon Dec 07 09:00:00 demo-mac sampletool[101]: Running check Disk encryption status
+Tue Dec 08 09:00:00 demo-mac sampletool[102]: Running check Disk encryption status
+Tue Dec 08 10:15:00 demo-mac sampletool[103]: Running check Installed browsers
+Tue Dec 08 10:15:01 demo-mac sampletool[103]: something unrelated
+LOG
+echo "Running check Hidden" > "$ACT_HOME/logs/folder/locked.log"; chmod 000 "$ACT_HOME/logs/folder/locked.log"
+echo "Running check Not a log" > "$ACT_HOME/logs/folder/notes.txt"
+python3 - "$ACT_HOME" "$SRC/catalog/agents.json" <<'PY'
+import json, sys
+home, src = sys.argv[1], sys.argv[2]
+c = json.load(open(src))
+for t in c["tools"]:
+    if t["id"] == "jamf":
+        t["activity_logs"] = [
+            {"path": home + "/logs/sample.log", "time_format": "EEE MMM dd HH:mm:ss",
+             "pattern": r"^(?<time>\w{3} \w{3} \d{2} \d{2}:\d{2}:\d{2}) \S+ sampletool\[\d+\]: Running check (?<name>.+)$"},
+            {"path": home + "/logs/folder", "files": r"\.log$", "pattern": r"Running check (?<name>.+)$"}]
+json.dump(c, open(home + "/agents.json", "w"))
+PY
+THUB_HOME="$ACT_HOME" "$BIN" agents --json | python3 -c '
+import json, sys
+ra = next(t["recent_activity"] for t in json.load(sys.stdin)["agents"] if t["name"] == "Jamf Pro")
+e = {x["name"]: x for x in ra["entries"]}
+ok = (list(e) == ["Installed browsers", "Disk encryption status"] and e["Disk encryption status"]["count"] == 2
+      and e["Installed browsers"]["last_run"] and "Not a log" not in e
+      and ra["unreadable"] and ra["unreadable"][0].endswith("locked.log"))
+sys.exit(0 if ok else 1)' \
+  && ok "activity log: names, counts, newest first, folder filter, unreadable listed" || bad "activity log parsing wrong"
+chmod 600 "$ACT_HOME/logs/folder/locked.log"
+
 echo "› shared helper folder (issue #2)"
 SH_HOME="$WORK/shared-user-home"; mkdir -p "$SH_HOME"
 THUB_HOME="$SH_HOME" THUB_SHARED_DIR="$SRC/demo/home/data" "$BIN" reports --json \
