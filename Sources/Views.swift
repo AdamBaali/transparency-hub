@@ -198,6 +198,32 @@ private struct CollectorBannerView: View {
     }
 }
 
+// MARK: - Organisation
+
+/// Who manages this Mac and who to ask, when the organisation has said so in a profile or organisation.json.
+private struct OrganisationLine: View {
+    let agents: AgentsSection
+
+    var body: some View {
+        if !agents.organisationName.isEmpty || !agents.organisationContact.isEmpty || !agents.privacyNoticeURL.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                if !agents.organisationName.isEmpty {
+                    Text("Managed by \(agents.organisationName).").font(.callout.weight(.semibold))
+                }
+                HStack(spacing: 14) {
+                    if !agents.organisationContact.isEmpty {
+                        Text("Questions: \(agents.organisationContact)").font(.callout)
+                    }
+                    if let url = URL(string: agents.privacyNoticeURL), agents.privacyNoticeURL.hasPrefix("http") {
+                        Link("Privacy notice", destination: url).font(.callout)
+                    }
+                }
+            }
+            .padding(.top, 4)
+        }
+    }
+}
+
 // MARK: - Recent Scripts and Checks
 
 private struct RecentActivityView: View {
@@ -319,7 +345,7 @@ private struct OverviewTabView: View {
                 if !tools.isEmpty {
                     matrixCard
                     ForEach(tools) { tool in
-                        ToolCardView(tool: tool, mode: store.mode)
+                        ToolCardView(tool: tool, mode: store.mode, orgName: data.agents.organisationName)
                     }
                 } else if other.isEmpty {
                     EmptyStateView(
@@ -380,6 +406,11 @@ private struct OverviewTabView: View {
                         .font(.callout)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Text("This shows what each tool is allowed to do. What it actually collects depends on how your organisation has set it up.")
+                        .font(.callout)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    OrganisationLine(agents: data.agents)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -432,9 +463,9 @@ private struct OverviewTabView: View {
 
         return Card {
             VStack(alignment: .leading, spacing: 10) {
-                Text("What each tool can do")
+                Text("What each tool is allowed to do")
                     .font(.headline)
-                Text("Each mark is backed by evidence on this Mac. Highlighted rows are covered by more than one tool.")
+                Text("Each mark is backed by evidence on this Mac. Allowed does not mean in use. Highlighted rows are covered by more than one tool.")
                     .font(.callout)
                     .foregroundColor(.secondary)
 
@@ -499,6 +530,7 @@ private struct OverviewTabView: View {
 private struct ToolCardView: View {
     let tool: AgentTool
     let mode: ViewMode
+    var orgName = ""
 
     private var firstPath: String? { localPaths(for: tool).first }
 
@@ -540,6 +572,19 @@ private struct ToolCardView: View {
                             CapabilityTag(label: cap.label, level: cap.level)
                         }
                     }
+                }
+
+                if !tool.organisationNote.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(orgName.isEmpty ? "Why your organisation runs it" : "Why \(orgName) runs it")
+                            .font(.callout.weight(.semibold))
+                        Text(Redactor.apply(tool.organisationNote))
+                            .font(.callout)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Fleet.callout, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
 
                 if !tool.documented.isEmpty {

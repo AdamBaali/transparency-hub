@@ -46,6 +46,7 @@ private final class AgentBuilder {
 }
 
 func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
+    let org = Organisation.load()
     var builders: [String: AgentBuilder] = [:]
     var teamToKey: [String: String] = [:]
 
@@ -156,6 +157,7 @@ func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
             "sources": (t?["sources"] as? [String]) ?? [],
             "osquery_note": str(t?["osquery_note"]),
             "recent_activity": t.flatMap(recentActivity) ?? NSNull(),
+            "organisation_note": org.note(toolID: str(t?["id"]), name: name),
             "use_cases": ((catalog.categories[category] ?? [:])["use_cases"] as? [String]) ?? [],
             "evidence": b.evidence,
             "components": b.components.sorted(),
@@ -187,6 +189,7 @@ func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
         "monitoring_count": monitoring.count,
         "overlap": overlap,
         "same_category": sameCategory,
+        "organisation": org.json,
         "capability_order": capsDef.keys.sorted { (rank[capsDef[$0]?["level"] ?? "low"] ?? 3, $0) < (rank[capsDef[$1]?["level"] ?? "low"] ?? 3, $1) },
         "capabilities": capsDef,
     ]
