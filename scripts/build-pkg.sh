@@ -1,5 +1,7 @@
 #!/bin/sh
-# Builds an MDM-ready .pkg installer for /Applications/Transparency Hub.app.
+# Builds an MDM-ready .pkg installer for /Applications/Transparency Hub.app, plus the optional
+# TransparencyHub-Helper .pkg: a LaunchDaemon that keeps a copy of root-only osquery data that
+# standard users can read, so the app shows osquery reports without an administrator password.
 #
 #   scripts/build-pkg.sh
 #   SIGN_INSTALLER_IDENTITY="Developer ID Installer: Name (TEAMID)" scripts/build-pkg.sh
@@ -120,6 +122,90 @@ fi
 
 echo "Packaged $PKG_PATH"
 echo "SHA-256: $(shasum -a 256 "$PKG_PATH" | awk '{print $1}')"
+
+# --- Optional helper: LaunchDaemon that copies root-only osquery data to a folder local users can read.
+HELPER_ID="io.github.adambaali.transparency-hub.helper"
+HELPER_LABEL="io.github.adambaali.transparency-hub.collector"
+HELPER_PKG_NAME="TransparencyHub-Helper-$VERSION.pkg"
+HELPER_PKG_PATH="$DIST_DIR/$HELPER_PKG_NAME"
+mkdir -p "$WORK/helper-root/Library/LaunchDaemons" "$WORK/helper-scripts"
+HELPER_PLIST="$WORK/helper-root/Library/LaunchDaemons/$HELPER_LABEL.plist"
+cat > "$HELPER_PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$HELPER_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Applications/Transparency Hub.app/Contents/MacOS/thub</string>
+    <string>collect</string>
+    <string>--out</string>
+    <string>/Library/Application Support/TransparencyHub/data</string>
+    <string>--shared</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>240</integer>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>10</integer>
+</dict>
+</plist>
+PLIST
+chmod 644 "$HELPER_PLIST"
+plutil -lint "$HELPER_PLIST" >/dev/null
+# Extended attributes would otherwise ship as ._ files next to the plist (COPYFILE_DISABLE below too).
+xattr -cr "$WORK/helper-root"
+
+cat > "$WORK/helper-scripts/preinstall" <<PREINSTALL
+#!/bin/sh
+launchctl bootout system/$HELPER_LABEL 2>/dev/null || true
+exit 0
+PREINSTALL
+cat > "$WORK/helper-scripts/postinstall" <<POSTINSTALL
+#!/bin/sh
+set -u
+mkdir -p "/Library/Application Support/TransparencyHub/data"
+chown root:wheel /Library/LaunchDaemons/$HELPER_LABEL.plist
+chmod 644 /Library/LaunchDaemons/$HELPER_LABEL.plist
+launchctl bootstrap system /Library/LaunchDaemons/$HELPER_LABEL.plist 2>/dev/null \
+  || launchctl kickstart -k system/$HELPER_LABEL 2>/dev/null || true
+exit 0
+POSTINSTALL
+chmod +x "$WORK/helper-scripts/preinstall" "$WORK/helper-scripts/postinstall"
+
+COPYFILE_DISABLE=1 pkgbuild \
+  --root "$WORK/helper-root" \
+  --scripts "$WORK/helper-scripts" \
+  --identifier "$HELPER_ID" \
+  --version "$VERSION" \
+  --install-location / \
+  "$WORK/transparency-hub-helper-component.pkg"
+
+cat > "$WORK/helper-distribution.xml" <<DIST
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Transparency Hub Helper v$VERSION</title>
+  <options customize="never" require-scripts="false"/>
+  <choices-outline>
+    <line choice="default"/>
+  </choices-outline>
+  <choice id="default" title="Transparency Hub Helper">
+    <pkg-ref id="$HELPER_ID"/>
+  </choice>
+  <pkg-ref id="$HELPER_ID" version="$VERSION" onConclusion="none">transparency-hub-helper-component.pkg</pkg-ref>
+</installer-gui-script>
+DIST
+
+rm -f "$HELPER_PKG_PATH"
+productbuild --distribution "$WORK/helper-distribution.xml" --package-path "$WORK" "$HELPER_PKG_PATH"
+if [ -n "${SIGN_INSTALLER_IDENTITY:-}" ]; then
+  productsign --timestamp --sign "$SIGN_INSTALLER_IDENTITY" "$HELPER_PKG_PATH" "$WORK/signed-helper.pkg"
+  mv "$WORK/signed-helper.pkg" "$HELPER_PKG_PATH"
+  pkgutil --check-signature "$HELPER_PKG_PATH"
+fi
+echo "Packaged $HELPER_PKG_PATH"
+echo "SHA-256: $(shasum -a 256 "$HELPER_PKG_PATH" | awk '{print $1}')"
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "PKG_PATH=$PKG_PATH" >> "$GITHUB_OUTPUT"

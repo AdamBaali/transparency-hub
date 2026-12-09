@@ -147,6 +147,23 @@ sys.exit(0 if ok else 1)' \
   && ok "activity log: names, counts, newest first, folder filter, unreadable listed" || bad "activity log parsing wrong"
 chmod 600 "$ACT_HOME/logs/folder/locked.log"
 
+echo "› shared helper folder (issue #2)"
+SH_HOME="$WORK/shared-user-home"; mkdir -p "$SH_HOME"
+THUB_HOME="$SH_HOME" THUB_SHARED_DIR="$SRC/demo/home/data" "$BIN" reports --json \
+  | python3 -c 'import json, sys; sys.exit(0 if json.load(sys.stdin)["reports"] else 1)' \
+  && ok "reads osquery reports from the shared helper folder" || bad "shared helper folder not read"
+OWN_HOME="$WORK/own-copy-home"; cp -R "$SRC/demo/home" "$OWN_HOME"
+OLD_SHARED="$WORK/old-shared"; mkdir -p "$OLD_SHARED"; echo 1 > "$OLD_SHARED/collected_at"
+THUB_HOME="$OWN_HOME" THUB_SHARED_DIR="$OLD_SHARED" "$BIN" reports --json \
+  | python3 -c 'import json, sys; sys.exit(0 if json.load(sys.stdin)["reports"] else 1)' \
+  && ok "a newer copy from Unlock osquery wins over an older shared copy" || bad "older shared copy was preferred"
+HELPER_PKG="$SRC/dist/TransparencyHub-Helper-$VERSION.pkg"
+if [ -f "$HELPER_PKG" ]; then
+  PAYLOAD="$(pkgutil --payload-files "$HELPER_PKG" | grep -v '^\.$' | sort | tr '\n' ' ')"
+  [ "$PAYLOAD" = "./Library ./Library/LaunchDaemons ./Library/LaunchDaemons/io.github.adambaali.transparency-hub.collector.plist " ] \
+    && ok "helper pkg installs only the LaunchDaemon plist" || bad "unexpected helper pkg payload: $PAYLOAD"
+fi
+
 echo "› exit codes & coverage regression check"
 rc=0; THUB_HOME="$SRC/demo/home" "$BIN" report does_not_exist >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 3 ] && ok "missing report exits 3" || bad "missing report exited $rc (expected 3)"
