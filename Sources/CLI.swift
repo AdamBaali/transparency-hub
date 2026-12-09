@@ -19,14 +19,14 @@ osquery (any tool that runs osquery):
   thub report <name> [--json]        One report: explanation, schedule, latest result
 
   thub coverage [--json] [--all]     Tables the reports use that the guide does not explain
-  thub collect [--out DIR] [--owner USER] [--loop PID]
-                                    Copy root-only data for the app (run as root)
+  thub collect [--out DIR] [--owner USER | --shared] [--loop PID]
+                                    Copy root-only data for the app (run as root); --shared makes it readable by local users
   thub app                           Open the Transparency Hub window
   thub version [--json]              Print the version number
 
 <name> matches the full name, the title, or a unique part of either.
 Add --redact to any command to replace this Mac's name, your name, and the serial number.
-Without sudo, thub reads everything macOS permits directly (including profiles) plus any osquery copy saved by the app.
+Without sudo, thub reads everything macOS permits directly (including profiles) plus the newest osquery copy saved by the app or the background helper.
 Exit codes: 0 ok, 1 usage error, 2 no data, 3 no or many matching reports.
 """
 
@@ -77,7 +77,7 @@ func brief(_ r: [String: Any]) -> [String: Any] {
 
 func requireData(_ snap: Snapshot) {
     if snap.reports.isEmpty {
-        fail("No osquery data found. Run with sudo, or open the Transparency Hub app once so it keeps a copy.", 2)
+        fail("No osquery data found. Run with sudo, open the Transparency Hub app once so it keeps a copy, or ask IT to install the Transparency Hub Helper package.", 2)
     }
 }
 
@@ -102,7 +102,7 @@ func runCLI(_ args: [String]) -> Never {
         runApp()
 
     case "collect":
-        var out = copyDir(), owner: String?, parent: Int32?
+        var out = copyDir(), owner: String?, parent: Int32?, shared = false
         var i = 1
         while i < rest.count {
             switch rest[i] {
@@ -112,6 +112,8 @@ func runCLI(_ args: [String]) -> Never {
             case "--owner":
                 guard i + 1 < rest.count else { fail(usage, 1) }
                 owner = rest[i + 1]; i += 2
+            case "--shared":
+                shared = true; i += 1
             case "--loop":
                 guard i + 1 < rest.count else { fail(usage, 1) }
                 parent = Int32(rest[i + 1]); i += 2
@@ -124,7 +126,7 @@ func runCLI(_ args: [String]) -> Never {
         repeat {
             collectOnce(out: out, owner: owner, forceEvidence: forceEvidence)
             forceEvidence = false
-            fixOwnership(out, owner: owner)
+            fixOwnership(out, owner: owner, shared: shared)
             // In loop mode, stop when the app quits so no root process outlives it.
             if let parent {
                 for _ in 0..<30 {
