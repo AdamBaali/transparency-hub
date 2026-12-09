@@ -156,6 +156,7 @@ func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
             "documented": (t?["documented"] as? [String]) ?? [],
             "sources": (t?["sources"] as? [String]) ?? [],
             "osquery_note": str(t?["osquery_note"]),
+            "recent_activity": t.flatMap(recentActivity) ?? NSNull(),
             "use_cases": ((catalog.categories[category] ?? [:])["use_cases"] as? [String]) ?? [],
             "evidence": b.evidence,
             "components": b.components.sorted(),

@@ -198,6 +198,54 @@ private struct CollectorBannerView: View {
     }
 }
 
+// MARK: - Recent Scripts and Checks
+
+private struct RecentActivityView: View {
+    let entries: [ActivityEntry]
+    let unreadable: [String]
+    let limit: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Recent scripts and checks")
+                .font(.callout.weight(.semibold))
+            if entries.isEmpty && unreadable.isEmpty {
+                Text("None logged recently.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            ForEach(entries.prefix(limit), id: \.self) { e in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(Redactor.apply(e.name))
+                        .font(.callout)
+                        .textSelection(.enabled)
+                    Spacer()
+                    Text("\(e.count)× · last \(ago(e.lastRun))")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .monospacedDigit()
+                }
+            }
+            if entries.count > limit {
+                Text("\(entries.count - limit) more in Detailed view or thub agents.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            if !entries.isEmpty {
+                Text("The log shows that each one ran, not what it did. Script contents stay with your IT team.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            ForEach(unreadable, id: \.self) { path in
+                Text("Could not read \(path) without administrator access.")
+                    .font(.caption)
+                    .foregroundColor(.orange)
+            }
+        }
+        .padding(.top, 4)
+    }
+}
+
 // MARK: - What Changed Banner
 
 private struct ChangesBannerView: View {
@@ -515,6 +563,10 @@ private struct ToolCardView: View {
                     Text(tool.osqueryNote)
                         .font(.caption)
                         .foregroundColor(.secondary)
+                }
+
+                if let activity = tool.recentActivity {
+                    RecentActivityView(entries: activity, unreadable: tool.activityUnreadable, limit: mode == .detailed ? 25 : 5)
                 }
 
                 if mode == .detailed {

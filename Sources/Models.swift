@@ -62,6 +62,12 @@ struct CapabilityEvidence: Identifiable, Hashable {
     let evidence: [String]
 }
 
+struct ActivityEntry: Hashable {
+    let name: String
+    let count: Int
+    let lastRun: Int?
+}
+
 struct AgentTool: Identifiable, Hashable {
     let id: String
     let name: String
@@ -77,6 +83,9 @@ struct AgentTool: Identifiable, Hashable {
     let useCases: [String]
     let evidence: [String]
     let components: [String]
+    /// nil when the catalogue names no activity log for this tool, or none exists on this Mac.
+    let recentActivity: [ActivityEntry]?
+    let activityUnreadable: [String]
 
     var highestLevel: SensitivityLevel {
         capabilities.map(\.level).max() ?? .low
@@ -330,7 +339,11 @@ struct HubData {
                 osqueryNote: str(t["osquery_note"]),
                 useCases: (t["use_cases"] as? [String]) ?? [],
                 evidence: (t["evidence"] as? [String]) ?? [],
-                components: (t["components"] as? [String]) ?? []
+                components: (t["components"] as? [String]) ?? [],
+                recentActivity: (t["recent_activity"] as? [String: Any]).map { ra in
+                    ((ra["entries"] as? [[String: Any]]) ?? []).map { ActivityEntry(name: str($0["name"]), count: $0["count"] as? Int ?? 0, lastRun: $0["last_run"] as? Int) }
+                },
+                activityUnreadable: ((t["recent_activity"] as? [String: Any])?["unreadable"] as? [String]) ?? []
             )
         }
         let overlapItems: [OverlapFinding] = ((aRaw["overlap"] as? [[String: Any]]) ?? []).map { o in

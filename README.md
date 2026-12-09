@@ -28,6 +28,7 @@ Download from [Releases](https://github.com/AdamBaali/transparency-hub/releases)
 
 - **Who can see this Mac:** Reads code signatures, Endpoint Security and network extensions, profile-granted privacy permissions (Full Disk Access, Screen Recording, Input Monitoring, Accessibility), MDM enrolment, launch daemons, and running `osqueryd` instances. Matches 44 tools in [`catalog/agents.json`](catalog/agents.json), keeps macOS evidence separate from vendor claims, and highlights overlap.
 - **osquery reports:** Inspects any running osquery, explains scheduled queries in plain language from [`catalog/tables.json`](catalog/tables.json) (74 tables), charts run history, and surfaces logged results and on-demand queries.
+- **Recent scripts and checks:** For tools whose catalogue entry names a local activity log, lists the scripts and checks it logged as having run: name, how many times, and when. The log shows that each one ran, not what it did.
 - **What changed:** A note at the top lists tools, capabilities, and osquery reports that appeared or disappeared since you last clicked **Got It**.
 - **Simple & Detailed views + safe export:** Switch between plain English and raw evidence, reveal binaries in Finder, or export Markdown/JSON with **Hide Personal Details** to strip your name, Mac name, and serial number.
 
@@ -57,7 +58,7 @@ Every command supports `--json` and `--redact`. Run with `sudo` to read root-onl
 
 - User-granted permissions in System Settings live in a macOS-protected TCC database; only profile-granted permissions are readable.
 - Entitlements show what a tool *can* use (such as Endpoint Security), not what it actually sends.
-- Non-osquery telemetry and MDM/RMM scripts (Jamf Extension Attributes, Intune custom attributes, Nexthink Remote Actions) are not shown yet — see [#1](https://github.com/AdamBaali/transparency-hub/issues/1).
+- Scripts and checks from MDM and RMM tools (Jamf policies, Intune scripts, Munki, Nexthink Remote Actions) appear only once a catalogue entry names that tool's log; none are in the catalogue yet. Entries checked against a real log are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md#activity-logs-scripts-and-checks-that-ran) and [#1](https://github.com/AdamBaali/transparency-hub/issues/1).
 - On-demand osquery queries appear only when osquery logs them.
 
 ## Roadmap, Contributing & Licence
