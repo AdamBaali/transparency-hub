@@ -337,7 +337,7 @@ func collectEvidence() -> [String: Any] {
 
 func loadEvidence() -> [String: Any] {
     if getuid() == 0 { return collectEvidence() }
-    let evURL = copyDir().appendingPathComponent("evidence.json")
+    let evURL = readDir().appendingPathComponent("evidence.json")
     let hasCustomHome = ProcessInfo.processInfo.environment["THUB_HOME"] != nil
     if let d = try? Data(contentsOf: evURL),
        let e = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {

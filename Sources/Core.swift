@@ -14,6 +14,28 @@ func appSupportDir() -> URL {
 }
 func copyDir() -> URL { appSupportDir().appendingPathComponent("data") }
 
+/// Where the optional background helper (the TransparencyHub-Helper .pkg) keeps a copy that every
+/// local user can read, so osquery reports show without an administrator password. THUB_SHARED_DIR
+/// overrides it for tests; with THUB_HOME set and no override, there is no shared folder.
+func sharedDir() -> URL? {
+    let env = ProcessInfo.processInfo.environment
+    if let s = env["THUB_SHARED_DIR"] { return URL(fileURLWithPath: s) }
+    if env["THUB_HOME"] != nil { return nil }
+    return URL(fileURLWithPath: "/Library/Application Support/TransparencyHub/data")
+}
+
+func collectedAt(_ dir: URL) -> Int? {
+    (try? String(contentsOf: dir.appendingPathComponent("collected_at"), encoding: .utf8))
+        .flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+}
+
+/// The copy to read: the helper's shared folder or the app's own (from Unlock osquery), whichever is newer.
+func readDir() -> URL {
+    let own = copyDir()
+    guard let shared = sharedDir(), let s = collectedAt(shared) else { return own }
+    return s >= (collectedAt(own) ?? 0) ? shared : own
+}
+
 // MARK: - osquery instances
 
 /// Reads the live schedule from a running osqueryd through its extension socket. Needs root.
@@ -158,7 +180,17 @@ func collectOnce(out: URL, owner: String?, forceEvidence: Bool = false) {
 }
 
 /// Hands the copied files to the signed-in user and keeps them private to that user.
-func fixOwnership(_ out: URL, owner: String?) {
+func fixOwnership(_ out: URL, owner: String?, shared: Bool = false) {
+    if shared {
+        // The helper's copy: owned by root, readable by local users (group staff), never by others.
+        for (tool, args) in [("/usr/sbin/chown", ["-R", "root:staff", out.path]), ("/bin/chmod", ["-R", "u=rwX,g=rX,o=", out.path])] {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: tool)
+            p.arguments = args
+            try? p.run(); p.waitUntilExit()
+        }
+        return
+    }
     if let owner {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/chown")
@@ -240,7 +272,7 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
         }
     } else {
         var seenIDs = Set<String>()
-        let base = copyDir().appendingPathComponent("osquery")
+        let base = readDir().appendingPathComponent("osquery")
         for id in (try? FileManager.default.contentsOfDirectory(atPath: base.path)) ?? [] {
             let dir = base.appendingPathComponent(id)
             guard let m = (try? Data(contentsOf: dir.appendingPathComponent("meta.json"))).flatMap({ (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }) else { continue }
@@ -373,8 +405,7 @@ func loadSnapshot(knowledge: Knowledge, catalog: Catalog = Catalog.load()) -> Sn
         return ka < kb
     }
     let collected: Int? = live ? Int(Date().timeIntervalSince1970)
-        : (try? String(contentsOf: copyDir().appendingPathComponent("collected_at"), encoding: .utf8))
-            .flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        : collectedAt(readDir())
     return Snapshot(collectedAt: collected, source: live ? "live" : "copy", reports: reports,
                     instances: instances.enumerated().map { idx, inst in
                         var m = inst.meta

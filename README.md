@@ -23,6 +23,25 @@ Download from [Releases](https://github.com/AdamBaali/transparency-hub/releases)
 
 - **`TransparencyHub-*.pkg`** — Installs `/Applications/Transparency Hub.app` and `/usr/local/bin/thub` (ready for Fleet, Jamf, Kandji, or Munki).
 - **`TransparencyHub-*.zip`** — Standalone app bundle; drag `Transparency Hub.app` to `/Applications`.
+- **`TransparencyHub-Helper-*.pkg`** (optional, for IT) — Lets standard users see osquery reports with no password. See [For IT teams](#for-it-teams).
+
+### For IT teams
+
+Some osquery files are readable only by root, so without help the app asks for an administrator password (**Unlock osquery**). Deploy `TransparencyHub-Helper-*.pkg` alongside the main package to avoid that:
+
+- It installs one LaunchDaemon, `io.github.adambaali.transparency-hub.collector`, which runs `thub collect --shared` every 4 minutes.
+- That copies osquery schedules, logs, and the macOS evidence to `/Library/Application Support/TransparencyHub/data`, owned by root and readable by local users (group `staff`). It only reads, changes no osquery setting, and sends nothing off the Mac.
+- The app and `thub` read whichever copy is newer: this one or the app's own. **Unlock osquery** only appears when neither exists.
+- On a Mac shared by several people, every local user can read that copy, including osquery results about the whole Mac.
+
+To remove it:
+
+```bash
+sudo launchctl bootout system/io.github.adambaali.transparency-hub.collector
+sudo rm /Library/LaunchDaemons/io.github.adambaali.transparency-hub.collector.plist
+sudo rm -rf "/Library/Application Support/TransparencyHub/data"
+sudo pkgutil --forget io.github.adambaali.transparency-hub.helper
+```
 
 ## What it shows
 
@@ -38,7 +57,7 @@ Download from [Releases](https://github.com/AdamBaali/transparency-hub/releases)
 ## Privacy
 
 - **Read-only & offline:** Changes nothing and sends nothing off the Mac.
-- **No password prompt on launch:** Standard users see tools, capabilities, profiles, and MDM enrolment straight away. **Unlock osquery** is optional for root-only osquery schedules and logs.
+- **No password prompt on launch:** Standard users see tools, capabilities, profiles, and MDM enrolment straight away. **Unlock osquery** is optional for root-only osquery schedules and logs, and not needed at all where IT has installed the helper package.
 - **Optional on-device AI:** Uses Apple's local model only when clicked on supported Macs.
 
 ## CLI
