@@ -14,6 +14,9 @@ struct ContentView: View {
             if !store.bannerDismissed && (store.collectorStatus == .prompting || store.collectorStatus == .cancelled || store.collectorStatus == .error) {
                 CollectorBannerView(store: store)
             }
+            if let data = store.data, !data.changes.isEmpty, !isScreenshotCapture {
+                ChangesBannerView(data: data, store: store)
+            }
 
             if let data = store.data {
                 if store.tab == .overview || (data.reports.isEmpty && data.instances.isEmpty) {
@@ -187,6 +190,50 @@ private struct CollectorBannerView: View {
                 }
                 .buttonStyle(.borderless)
             }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .overlay(Divider(), alignment: .bottom)
+    }
+}
+
+// MARK: - What Changed Banner
+
+private struct ChangesBannerView: View {
+    let data: HubData
+    @ObservedObject var store: HubStore
+
+    private var expanded: Bool { store.changesExpanded }
+    private var shown: [ChangeItem] { expanded ? data.changes : Array(data.changes.prefix(3)) }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "sparkles")
+                .foregroundColor(.accentColor)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("What changed since you last looked")
+                    .font(.callout.weight(.semibold))
+                ForEach(shown) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: item.added ? "plus.circle.fill" : "minus.circle.fill")
+                            .foregroundColor(item.added ? (item.level == .high ? .red : .orange) : .secondary)
+                            .font(.caption)
+                        Text(Redactor.apply(item.text))
+                            .font(.callout)
+                            .textSelection(.enabled)
+                    }
+                }
+                if data.changes.count > 3 {
+                    Button(expanded ? "Show fewer" : "Show all \(data.changes.count)") { store.changesExpanded.toggle() }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                }
+            }
+            Spacer()
+            Button("Got It") { store.markChangesSeen() }
+                .controlSize(.small)
+                .help("Hide these changes until something else changes")
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)

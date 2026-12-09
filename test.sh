@@ -82,6 +82,34 @@ THUB_HOME="$SRC/demo/home" "$BIN" report listening_ports --json \
   | python3 -c 'import json, sys; d = json.load(sys.stdin); assert d["title"] == "listening_ports" and d["rows"] == 3' \
   && ok "demo: thub report listening_ports --json" || bad "demo: thub report listening_ports failed"
 
+echo "› what changed since last seen (issue #3)"
+CH_HOME="$WORK/changes-home"
+cp -R "$SRC/demo/home" "$CH_HOME"
+rm -f "$CH_HOME/last-seen.json"
+THUB_HOME="$CH_HOME" "$BIN" changes --json | python3 -c 'import json, sys; d = json.load(sys.stdin); sys.exit(0 if d["first_scan"] and not d["items"] else 1)' \
+  && ok "first run saves a baseline and reports nothing" || bad "first run did not save a quiet baseline"
+THUB_HOME="$CH_HOME" "$BIN" changes --json | python3 -c 'import json, sys; d = json.load(sys.stdin); sys.exit(0 if not d["first_scan"] and not d["items"] else 1)' \
+  && ok "rescan with no changes reports nothing" || bad "rescan with no changes reported changes"
+python3 - "$CH_HOME" <<'EOF'
+import json, sys
+home = sys.argv[1]
+p = home + "/data/evidence.json"; e = json.load(open(p))
+e["system_extensions"].append({"category": "endpoint_security", "enabled": True, "active": True, "team_id": "ZMCG7MLDV9",
+                               "bundle_id": "com.northpolesec.santa.daemon", "name": "Santa", "state": "[activated enabled]"})
+json.dump(e, open(p, "w"))
+p = home + "/data/osquery/demo000001/schedule.json"; s = json.load(open(p))
+s.append(dict(s[0], name="pack/compliance/wifi_networks", query="SELECT ssid FROM wifi_networks;"))
+json.dump(s, open(p, "w"))
+EOF
+THUB_HOME="$CH_HOME" "$BIN" changes --json | python3 -c '
+import json, sys
+items = json.load(sys.stdin)["items"]
+found = {(i["kind"], i["change"], i["subject"]) for i in items}
+sys.exit(0 if ("tool", "added", "Santa") in found and ("report", "added", "wifi_networks") in found else 1)' \
+  && ok "new tool and new osquery report show as added" || bad "added tool or report not reported"
+THUB_HOME="$CH_HOME" "$BIN" changes --mark-seen >/dev/null
+THUB_HOME="$CH_HOME" "$BIN" changes | grep -q "Nothing changed" \
+  && ok "--mark-seen clears the list" || bad "--mark-seen did not clear the list"
 echo "› exit codes & coverage regression check"
 rc=0; THUB_HOME="$SRC/demo/home" "$BIN" report does_not_exist >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 3 ] && ok "missing report exits 3" || bad "missing report exited $rc (expected 3)"

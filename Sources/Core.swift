@@ -586,8 +586,12 @@ func summarize(_ snap: Snapshot, knowledge: Knowledge) -> [String: Any] {
 func uiPayload(knowledge: Knowledge, mode: String) -> [String: Any] {
     let catalog = Catalog.load()
     let snap = loadSnapshot(knowledge: knowledge, catalog: catalog)
+    let agents = buildAgents(loadEvidence(), catalog: catalog)
+    let state = scanState(agents: agents, snap: snap)
     return [
-        "agents": buildAgents(loadEvidence(), catalog: catalog),
+        "agents": agents,
+        "scan_state": state,
+        "changes": changesSinceSeen(current: state, capabilities: catalog.capabilities),
         "categories": catalog.categories,
         "instances": snap.instances,
         "summary": summarize(snap, knowledge: knowledge),

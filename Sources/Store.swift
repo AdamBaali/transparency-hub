@@ -32,6 +32,7 @@ final class HubStore: ObservableObject {
     @Published var collectorStatus: CollectorStatus = .idle
     @Published var collectorMessage = ""
     @Published var bannerDismissed = false
+    @Published var changesExpanded = false
     @Published var aiStates: [String: AIExplanationState] = [:]
     @Published var hidePersonalDetails = false {
         didSet { Redactor.enabled = hidePersonalDetails }
@@ -166,6 +167,14 @@ final class HubStore: ObservableObject {
                 self?.aiStates[reportID] = result
             }
         }
+    }
+
+    /// Makes the current scan the baseline, so the "What changed" note clears until something new appears.
+    func markChangesSeen() {
+        guard let data else { return }
+        saveSeenState(data.scanState)
+        changesExpanded = false
+        loadPayload(clearRefreshing: false)
     }
 
     // MARK: - Export & System Settings

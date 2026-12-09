@@ -9,6 +9,8 @@ Usage:
   thub agents [--json]               Every monitoring or management tool found, with its capabilities and evidence
   thub overlap [--json]              Capabilities and categories that more than one tool covers
   thub evidence [--json]             The raw macOS evidence the findings come from
+  thub changes [--json] [--mark-seen]
+                                    New or removed tools, capabilities, and osquery reports since you last marked them seen
 
 osquery (any tool that runs osquery):
   thub summary [--json]              What osquery reports collect, by theme
@@ -235,6 +237,7 @@ func runCLI(_ args: [String]) -> Never {
         }
         if cmd == "agents" {
             print("\(a["monitoring_count"]!) tools can monitor or manage this Mac.\n")
+            printInShort(a)
             for t in agents where str(t["category"]) != "other" {
                 print("\(t["name"]!)  [\(t["category_label"]!)]\(str(t["vendor"]).isEmpty ? "" : "  signed by \(t["vendor"]!)")\(str(t["team_id"]).isEmpty ? "" : " (\(t["team_id"]!))")")
                 for c in t["capabilities"] as! [[String: Any]] {
@@ -247,12 +250,39 @@ func runCLI(_ args: [String]) -> Never {
             }
             let other = agents.filter { str($0["category"]) == "other" }.map { str($0["name"]) }
             if !other.isEmpty { print(wrap("Other background software (no monitoring permissions found): " + other.joined(separator: ", "), indent: "")) }
+            print("\nNext: thub overlap (what tools double up on), thub summary (what osquery collects), thub report <name> (one report in detail).")
         } else {
             let o = a["overlap"] as! [[String: Any]], c = a["same_category"] as! [[String: Any]]
             if o.isEmpty && c.isEmpty { print("No capability is covered by more than one tool.") }
             for x in o { print("\((x["tools"] as! [String]).count) tools can do this: \(x["plain"]!)\n  " + (x["tools"] as! [String]).joined(separator: ", ")) }
             for x in c { print("\((x["tools"] as! [String]).count) tools in the same category, \(x["label"]!):\n  " + (x["tools"] as! [String]).joined(separator: ", ")) }
         }
+        exit(0)
+
+    case "changes":
+        let markSeen = rest.contains("--mark-seen")
+        let catalog = Catalog.load()
+        let state = scanState(agents: buildAgents(loadEvidence(), catalog: catalog), snap: loadSnapshot(knowledge: knowledge, catalog: catalog))
+        var c = changesSinceSeen(current: state, capabilities: catalog.capabilities)
+        if markSeen && c["first_scan"] as? Bool != true { saveSeenState(state) }
+        let items = c["items"] as! [[String: Any]]
+        if json { c["schema_version"] = schemaVersion; c["marked_seen"] = markSeen || c["first_scan"] as? Bool == true; printJSON(c); exit(0) }
+        if c["first_scan"] as? Bool == true {
+            print("Saved this scan as the starting point. Run thub changes later to see what is new.")
+            exit(0)
+        }
+        let since = ago(c["since"] as? Int)
+        if items.isEmpty {
+            print("Nothing changed since you last marked it seen (\(since)).")
+            exit(0)
+        }
+        print("\(items.count) change\(items.count == 1 ? "" : "s") since you last marked it seen (\(since)):")
+        for i in items {
+            let added = str(i["change"]) == "added"
+            let tag = added && str(i["level"]) == "high" ? "HIGH " : ""
+            print(wrap("\(added ? "+" : "-") \(tag)\(i["text"]!)", indent: "  "))
+        }
+        print(markSeen ? "\nMarked as seen." : "\nRun thub changes --mark-seen to clear this list.")
         exit(0)
 
     case "ui-data":
@@ -277,6 +307,32 @@ func runCLI(_ args: [String]) -> Never {
         exit(0)
 
     default:
-        fail(usage, 1)
+        fail("thub: unknown command \"\(cmd)\". Run thub help to see every command.", 1)
     }
+}
+
+/// A plain-language digest before the per-tool detail: which tools hold each
+/// high-level capability, and which high-level capabilities no tool was found with.
+fileprivate func printInShort(_ a: [String: Any]) {
+    let agents = (a["agents"] as! [[String: Any]]).filter { str($0["category"]) != "other" }
+    let defs = a["capabilities"] as! [String: [String: String]]
+    let order = a["capability_order"] as! [String]
+    func holders(_ cap: String) -> [String] {
+        agents.filter { (($0["capabilities"] as? [[String: Any]]) ?? []).contains { str($0["id"]) == cap } }.map { str($0["name"]) }
+    }
+    let high = order.filter { defs[$0]?["level"] == "high" }
+    let found = high.filter { !holders($0).isEmpty }
+    let absent = high.filter { holders($0).isEmpty }
+    guard !agents.isEmpty else { return }
+    print("In short:")
+    for c in found {
+        print(wrap("- \(defs[c]?["plain"] ?? c): \(holders(c).joined(separator: ", "))"))
+    }
+    if !absent.isEmpty {
+        var labels = absent.map { (defs[$0]?["label"] ?? $0).lowercased() }
+        if labels.count > 1 { labels[labels.count - 1] = "or " + labels[labels.count - 1] }
+        let names = labels.joined(separator: labels.count > 2 ? ", " : " ")
+        print(wrap("- No tool was found that \(names). Permissions you granted yourself in System Settings cannot be checked, only ones granted by profile."))
+    }
+    print()
 }
