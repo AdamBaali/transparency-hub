@@ -23,13 +23,16 @@ func loadSeenState() -> [String: Any]? {
     return (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
 }
 
-func saveSeenState(_ state: [String: Any]) {
+/// Returns false when the baseline could not be written, so callers do not claim it was saved.
+@discardableResult
+func saveSeenState(_ state: [String: Any]) -> Bool {
     var state = state
     state["saved_at"] = Int(Date().timeIntervalSince1970)  // added here so the app's payload fingerprint stays stable
     let url = seenStateURL()
     try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    guard let d = try? JSONSerialization.data(withJSONObject: state, options: [.prettyPrinted, .sortedKeys]) else { return }
-    try? d.write(to: url, options: .atomic)
+    guard let d = try? JSONSerialization.data(withJSONObject: state, options: [.prettyPrinted, .sortedKeys]),
+          (try? d.write(to: url, options: .atomic)) != nil else { return false }
+    return true
 }
 
 /// Compares the current scan with the seen baseline. With no baseline yet, the current scan becomes

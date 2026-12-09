@@ -52,6 +52,16 @@ assert {"version", "themes", "levels", "tables"}.issubset(tables)
 assert len(tables["tables"]) > 0
 PY
 
+echo "› README claims match the catalogue"
+python3 - "$SRC" <<'PY' && ok "README tool and table counts match the catalogue" || bad "README counts are out of date"
+import json, re, sys
+src = sys.argv[1]
+readme = open(src + "/README.md").read()
+tools = len(json.load(open(src + "/catalog/agents.json"))["tools"])
+tables = len(json.load(open(src + "/catalog/tables.json"))["tables"])
+sys.exit(0 if re.search(rf"\b{tools} tools\b", readme) and re.search(rf"\({tables} tables\)", readme) else 1)
+PY
+
 echo "› CLI basic checks"
 GOT_VER="$("$BIN" --version 2>&1)"
 [ "$GOT_VER" = "thub $VERSION" ] && ok "--version prints thub $VERSION" || bad "--version mismatch: $GOT_VER"
@@ -146,6 +156,34 @@ ok = (list(e) == ["Installed browsers", "Disk encryption status"] and e["Disk en
 sys.exit(0 if ok else 1)' \
   && ok "activity log: names, counts, newest first, folder filter, unreadable listed" || bad "activity log parsing wrong"
 chmod 600 "$ACT_HOME/logs/folder/locked.log"
+python3 - "$ACT_HOME" <<'PY'
+import json, sys
+home = sys.argv[1]; p = home + "/agents.json"; c = json.load(open(p))
+for t in c["tools"]:
+    if t["id"] == "jamf":
+        t["activity_logs"] = [{"path": home + "/logs/folder", "files": "([unclosed", "pattern": r"Running check (?<name>.+)$"}]
+json.dump(c, open(p, "w"))
+PY
+THUB_HOME="$ACT_HOME" "$BIN" agents --json | python3 -c '
+import json, sys
+ra = next(t["recent_activity"] for t in json.load(sys.stdin)["agents"] if t["name"] == "Jamf Pro")
+sys.exit(0 if ra is None or not ra["entries"] else 1)' \
+  && ok "a files pattern that does not compile matches nothing" || bad "invalid files pattern matched files"
+
+echo "› override catalogues with unexpected values do not crash"
+ODD_HOME="$WORK/odd-home"; cp -R "$SRC/demo/home" "$ODD_HOME"
+python3 - "$ODD_HOME" "$SRC/catalog" <<'PY'
+import json, sys
+home, cat = sys.argv[1], sys.argv[2]
+k = json.load(open(cat + "/tables.json"))
+for v in k["tables"].values(): v["level"] = "critical"
+json.dump(k, open(home + "/knowledge.json", "w"))
+a = json.load(open(cat + "/agents.json"))
+for v in a["capabilities"].values(): v["level"] = "High"
+json.dump(a, open(home + "/agents.json", "w"))
+PY
+THUB_HOME="$ODD_HOME" "$BIN" summary >/dev/null 2>&1 && THUB_HOME="$ODD_HOME" "$BIN" agents >/dev/null 2>&1 \
+  && ok "unknown level values in override catalogues do not crash" || bad "unknown level values crash thub"
 
 echo "› shared helper folder (issue #2)"
 SH_HOME="$WORK/shared-user-home"; mkdir -p "$SH_HOME"

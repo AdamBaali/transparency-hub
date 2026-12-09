@@ -353,7 +353,7 @@ private struct OverviewTabView: View {
                     }
                 }
 
-                Text("Capabilities come from macOS evidence. The catalogue adds names and vendor-documented features apart.")
+                Text("Capabilities come from macOS evidence. The catalogue adds names and what each vendor documents, shown separately.")
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -785,7 +785,7 @@ private struct ReportsTabView: View {
             List(selection: $store.selectedReportID) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Overview").font(.headline)
-                    Text("All reports, by theme")
+                    Text("All reports by theme")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }

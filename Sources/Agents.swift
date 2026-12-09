@@ -139,7 +139,6 @@ func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
         b.add(nil, "App installed: \(str(a["path"]))")
     }
 
-    // Shape the result.
     let capsDef = catalog.capabilities
     let rank = ["high": 0, "medium": 1, "low": 2]
     var agents: [[String: Any]] = builders.values.map { b in
@@ -164,7 +163,7 @@ func buildAgents(_ ev: [String: Any], catalog: Catalog) -> [String: Any] {
     }
     // Most powerful tools first; background software that only runs at startup goes last.
     func score(_ a: [String: Any]) -> Int {
-        ((a["capabilities"] as? [[String: Any]]) ?? []).reduce(0) { $0 + [ "high": 100, "medium": 10, "low": 1 ][str($1["level"])]! }
+        ((a["capabilities"] as? [[String: Any]]) ?? []).reduce(0) { $0 + ([ "high": 100, "medium": 10, "low": 1 ][str($1["level"])] ?? 0) }
     }
     agents.sort { (str($0["category"]) == "other" ? 1 : 0, -score($0), str($0["name"])) < (str($1["category"]) == "other" ? 1 : 0, -score($1), str($1["name"])) }
 

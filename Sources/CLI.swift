@@ -275,7 +275,9 @@ func runCLI(_ args: [String]) -> Never {
         let catalog = Catalog.load()
         let state = scanState(agents: buildAgents(loadEvidence(), catalog: catalog), snap: loadSnapshot(knowledge: knowledge, catalog: catalog))
         var c = changesSinceSeen(current: state, capabilities: catalog.capabilities)
-        if markSeen && c["first_scan"] as? Bool != true { saveSeenState(state) }
+        if markSeen && c["first_scan"] as? Bool != true, !saveSeenState(state) {
+            fail("Could not save to \(seenStateURL().path), so the list was not cleared.", 1)
+        }
         let items = c["items"] as! [[String: Any]]
         if json { c["schema_version"] = schemaVersion; c["marked_seen"] = markSeen || c["first_scan"] as? Bool == true; printJSON(c); exit(0) }
         if c["first_scan"] as? Bool == true {

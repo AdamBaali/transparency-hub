@@ -87,15 +87,6 @@ struct AgentTool: Identifiable, Hashable {
     let recentActivity: [ActivityEntry]?
     let activityUnreadable: [String]
 
-    var highestLevel: SensitivityLevel {
-        capabilities.map(\.level).max() ?? .low
-    }
-
-    var shortCapabilitiesSummary: String {
-        let labels = capabilities.filter { $0.id != "other_permission" }.prefix(4).map(\.label)
-        return labels.isEmpty ? categoryLabel : labels.joined(separator: " · ")
-    }
-
     var symbolName: String {
         switch category {
         case "edr": return "shield.lefthalf.filled"
