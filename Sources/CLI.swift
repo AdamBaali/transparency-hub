@@ -238,13 +238,23 @@ func runCLI(_ args: [String]) -> Never {
             }
         }
         if cmd == "agents" {
-            print("\(a["monitoring_count"]!) tools can monitor or manage this Mac.\n")
+            print("\(a["monitoring_count"]!) tools can monitor or manage this Mac. This shows what each is allowed to do; what it actually collects depends on how your organisation has set it up.\n")
+            let org = a["organisation"] as? [String: Any] ?? [:]
+            let orgName = str(org["name"])
+            var orgLine: [String] = []
+            if !orgName.isEmpty { orgLine.append("Managed by \(orgName).") }
+            if !str(org["contact"]).isEmpty { orgLine.append("Questions: \(str(org["contact"])).") }
+            if !str(org["privacy_notice_url"]).isEmpty { orgLine.append("Privacy notice: \(str(org["privacy_notice_url"]))") }
+            if !orgLine.isEmpty { print(wrap(orgLine.joined(separator: " "), indent: "") + "\n") }
             printInShort(a)
             for t in agents where str(t["category"]) != "other" {
                 print("\(t["name"]!)  [\(t["category_label"]!)]\(str(t["vendor"]).isEmpty ? "" : "  signed by \(t["vendor"]!)")\(str(t["team_id"]).isEmpty ? "" : " (\(t["team_id"]!))")")
                 for c in t["capabilities"] as! [[String: Any]] {
                     print("  \(pad(str(c["level"]).uppercased(), 7))\(c["plain"]!)")
                     for e in (c["evidence"] as! [String]).prefix(3) { print(wrap("- " + e, indent: "           ")) }
+                }
+                if !str(t["organisation_note"]).isEmpty {
+                    print(wrap("Why \(orgName.isEmpty ? "your organisation" : orgName) runs it: \(str(t["organisation_note"]))", indent: "  "))
                 }
                 let doc = t["documented"] as! [String]
                 if !doc.isEmpty { print("  Documented by the vendor: " + doc.joined(separator: "; ")) }

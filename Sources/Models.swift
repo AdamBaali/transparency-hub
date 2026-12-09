@@ -86,6 +86,8 @@ struct AgentTool: Identifiable, Hashable {
     /// nil when the catalogue names no activity log for this tool, or none exists on this Mac.
     let recentActivity: [ActivityEntry]?
     let activityUnreadable: [String]
+    /// Why the organisation says it runs this tool; empty when it has not said.
+    let organisationNote: String
 
     var symbolName: String {
         switch category {
@@ -141,6 +143,10 @@ struct AgentsSection {
     let sameCategory: [SameCategoryFinding]
     let capabilityOrder: [String]
     let capabilities: [String: CapabilityDef]
+    /// What the organisation says about itself, from a configuration profile or organisation.json.
+    let organisationName: String
+    let organisationContact: String
+    let privacyNoticeURL: String
 }
 
 struct OnDemandItem: Identifiable, Hashable {
@@ -334,7 +340,8 @@ struct HubData {
                 recentActivity: (t["recent_activity"] as? [String: Any]).map { ra in
                     ((ra["entries"] as? [[String: Any]]) ?? []).map { ActivityEntry(name: str($0["name"]), count: $0["count"] as? Int ?? 0, lastRun: $0["last_run"] as? Int) }
                 },
-                activityUnreadable: ((t["recent_activity"] as? [String: Any])?["unreadable"] as? [String]) ?? []
+                activityUnreadable: ((t["recent_activity"] as? [String: Any])?["unreadable"] as? [String]) ?? [],
+                organisationNote: str(t["organisation_note"])
             )
         }
         let overlapItems: [OverlapFinding] = ((aRaw["overlap"] as? [[String: Any]]) ?? []).map { o in
@@ -361,7 +368,10 @@ struct HubData {
             overlap: overlapItems,
             sameCategory: sameCatItems,
             capabilityOrder: (aRaw["capability_order"] as? [String]) ?? [],
-            capabilities: capsMap
+            capabilities: capsMap,
+            organisationName: str((aRaw["organisation"] as? [String: Any])?["name"]),
+            organisationContact: str((aRaw["organisation"] as? [String: Any])?["contact"]),
+            privacyNoticeURL: str((aRaw["organisation"] as? [String: Any])?["privacy_notice_url"])
         )
 
         // Instances

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Example configuration profile for Transparency Hub. Replace the example values, give both
+  PayloadUUID values new UUIDs (uuidgen), and deploy it with your MDM. The app and thub read it as
+  managed preferences; nothing here is sent anywhere.
+
+  ToolNotes keys are catalogue tool ids from catalog/agents.json (such as crowdstrike, jamf, osquery,
+  okta, zscaler, fleet) or the tool's name as the app shows it. Keep each note to a sentence or two:
+  what the tool is for, and what it is not used for.
+-->
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key><string>io.github.adambaali.transparency-hub</string>
+      <key>PayloadIdentifier</key><string>com.example.transparency-hub.settings</string>
+      <key>PayloadUUID</key><string>6B0C8E7A-1F0B-4E39-9C61-2B7D6C1E0A11</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadDisplayName</key><string>Transparency Hub settings</string>
+      <key>OrganisationName</key><string>Example Corp</string>
+      <key>Contact</key><string>#it-help on Slack</string>
+      <key>PrivacyNoticeURL</key><string>https://example.com/employee-privacy</string>
+      <key>ToolNotes</key>
+      <dict>
+        <key>fleet</key><string>Checks that disk encryption, the firewall, and updates are on, and installs work apps you choose.</string>
+        <key>crowdstrike</key><string>Protects against malware and attacks. The security team reviews alerts, not your files or browsing.</string>
+      </dict>
+    </dict>
+  </array>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadIdentifier</key><string>com.example.transparency-hub</string>
+  <key>PayloadUUID</key><string>0E3F5A2C-8D41-4B7E-A5C2-9F1D3E6B7C22</string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>PayloadDisplayName</key><string>Transparency Hub</string>
+  <key>PayloadDescription</key><string>Tells Transparency Hub who manages this Mac and why each tool is installed.</string>
+  <key>PayloadScope</key><string>System</string>
+</dict>
+</plist>

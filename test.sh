@@ -170,6 +170,26 @@ ra = next(t["recent_activity"] for t in json.load(sys.stdin)["agents"] if t["nam
 sys.exit(0 if ra is None or not ra["entries"] else 1)' \
   && ok "a files pattern that does not compile matches nothing" || bad "invalid files pattern matched files"
 
+echo "› organisation notes (why each tool is there)"
+THUB_HOME="$SRC/demo/home" "$BIN" agents --json | python3 -c '
+import json, sys
+a = json.load(sys.stdin)
+notes = {t["name"]: t["organisation_note"] for t in a["agents"]}
+ok = (a["organisation"]["name"] == "Example Corp" and notes.get("CrowdStrike Falcon", "").startswith("Protects")
+      and notes.get("osquery", "").startswith("Checks") and all(isinstance(v, str) for v in notes.values()))
+sys.exit(0 if ok else 1)' \
+  && ok "organisation.json adds the organisation and per-tool notes" || bad "organisation notes missing"
+THUB_HOME="$SRC/demo/home" "$BIN" agents | grep -q "Why Example Corp runs it" \
+  && ok "thub agents shows why the organisation runs each tool" || bad "thub agents does not show organisation notes"
+NOORG_HOME="$WORK/no-org-home"; cp -R "$SRC/demo/home" "$NOORG_HOME"; rm -f "$NOORG_HOME/organisation.json"
+THUB_HOME="$NOORG_HOME" "$BIN" agents --json | python3 -c '
+import json, sys
+a = json.load(sys.stdin)
+sys.exit(0 if a["organisation"]["name"] == "" and all(t["organisation_note"] == "" for t in a["agents"]) else 1)' \
+  && ok "without organisation settings nothing is added" || bad "organisation notes appear without settings"
+plutil -lint "$SRC/docs/organisation-profile.mobileconfig" >/dev/null \
+  && ok "sample configuration profile is a valid plist" || bad "sample configuration profile is invalid"
+
 echo "› override catalogues with unexpected values do not crash"
 ODD_HOME="$WORK/odd-home"; cp -R "$SRC/demo/home" "$ODD_HOME"
 python3 - "$ODD_HOME" "$SRC/catalog" <<'PY'

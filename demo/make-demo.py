@@ -78,4 +78,19 @@ with open(os.path.join(d, "osqueryd.snapshots.log"), "w") as f:
         for k in range(3):
             f.write(json.dumps({"name": f"pack/compliance/{n}", "hostIdentifier": "demo-mac", "unixTime": NOW - i * (3 - k), "snapshot": rows, "action": "snapshot"}) + "\n")
 open(os.path.join(DATA, "collected_at"), "w").write(str(NOW))
+
+# What the made-up organisation says about its tools, as IT would set in a profile or organisation.json.
+organisation = {
+    "organisation_name": "Example Corp",
+    "contact": "#it-help on Slack",
+    "privacy_notice_url": "https://example.com/employee-privacy",
+    "tool_notes": {
+        "crowdstrike": "Protects against malware and attacks. The security team reviews alerts, not your files or browsing.",
+        "jamf": "Keeps macOS up to date, installs work apps, and can lock the Mac if it is lost.",
+        "osquery": "Checks that disk encryption, the firewall, and updates are on. Results go to IT once an hour.",
+        "okta": "Lets you sign in to work apps without a password, and checks the Mac meets security settings first.",
+        "zscaler": "Routes work traffic through our secure network. It is not used to review personal browsing.",
+    },
+}
+json.dump(organisation, open(os.path.join(HOME, "organisation.json"), "w"), indent=2)
 print("Demo data written to", HOME)
